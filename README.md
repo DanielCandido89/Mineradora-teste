@@ -1,0 +1,118 @@
+# Serra Alta Mineração — projeto de estudo
+
+Mineradora **fictícia** com três aplicações que conversam entre si:
+
+| Pasta | O que é | Endereço local |
+|---|---|---|
+| `site-institucional/` | Site público da empresa (apresentação, operações, segurança do trabalho, parceiros, vagas, contato, canal de denúncias) + **área do candidato** com login | http://localhost:5173 |
+| `painel-gestao/` | Painel interno com login: finanças, produção, frota, funcionários, vagas, candidaturas, mensagens, denúncias | http://localhost:5174 |
+| `backend/` | API REST + banco de dados SQLite usada pelos dois | http://localhost:3333/api |
+| `shared/` | Constantes usadas pelos três (setores, categorias, permissões...) | — |
+| `_versao-simples/` | Primeira versão em HTML/CSS/JS puro (guardada como referência) | — |
+
+## Como rodar
+
+Pré-requisito: **Node.js 22.13 ou superior** (o SQLite já vem embutido no Node).
+
+```bash
+npm install      # instala tudo (uma vez só)
+npm run dev      # sobe API + painel + site juntos
+```
+
+Na primeira execução o banco é criado em `backend/data/mineradora.db` com 13 meses de dados de exemplo.
+
+### Contas do painel (senha de todas: `serra123`)
+
+| E-mail | Perfil | Vê |
+|---|---|---|
+| admin@serraalta.com | Administrador | tudo (inclusive denúncias, que só o admin vê) |
+| financeiro@serraalta.com | Financeiro | visão geral, financeiro |
+| operacoes@serraalta.com | Operações | visão geral, produção, equipamentos |
+| rh@serraalta.com | RH | visão geral, funcionários, vagas, candidaturas, mensagens |
+
+### Conta de exemplo na área do candidato (site)
+
+`candidato@exemplo.com` / `serra123`: já tem currículo, candidaturas em andamento e uma denúncia no histórico.
+Qualquer pessoa também pode criar a própria conta em http://localhost:5173/entrar.
+
+### Outros comandos
+
+```bash
+npm run seed     # apaga o banco e recria os dados de exemplo
+npm test         # testes automatizados da API
+npm run build    # gera a versão de produção do painel e do site
+npm run dev:api  # sobe só a API (também: dev:painel, dev:site)
+```
+
+## Como as partes se ligam
+
+```
+ site-institucional ──GET /api/public/vagas──────────┐
+   (React)          ──POST /api/public/contato──┐    │
+                    ─POST /api/public/denuncias─┤    │
+                                                ▼    ▼
+                                          backend (Express) ── SQLite
+                                                ▲
+ painel-gestao ──login (JWT)── /api/... ────────┘
+   (React)
+```
+
+- Uma vaga criada ou fechada no painel aparece ou some do site.
+- O formulário de contato do site vira uma mensagem no painel (módulo Mensagens).
+- O canal de denúncias gera um protocolo (ex.: `SA-7KQ2-M9XH`). A denúncia aparece no painel (só para o admin), que muda o status e escreve uma resposta; quem denunciou consulta o andamento no site com o protocolo. Denúncia anônima não guarda nome, e-mail nem telefone.
+- Protocolo de exemplo para testar a consulta: `SA-DEMO-2026` (em análise, já com resposta).
+- **Área do candidato** (`/minha-area` no site): a pessoa cria uma conta, envia o currículo em PDF, vê as vagas com escolaridade
+  mínima, experiência e requisitos (com aviso se o perfil dela atende), se candidata e acompanha o status
+  (Enviada → Em análise → Entrevista → Resultado). O RH muda o status e baixa o currículo no módulo **Candidaturas** do painel.
+- Denúncias **identificadas** feitas com login aparecem em "Minhas denúncias". As **anônimas** nunca são ligadas à conta.
+- As contas do site usam outra chave de token: um login do site não abre o painel, e vice-versa.
+- Cada perfil só recebe da API os dados que tem permissão para ver.
+
+## Tecnologias
+
+**Backend:** Node.js · Express 5 · SQLite nativo (`node:sqlite`) · JWT (login) · bcrypt (senhas) · Zod (validação) · Helmet + rate limit (segurança) · `node:test` + Supertest (testes)
+
+**Frontends:** React 19 · Vite · Tailwind CSS 4 · React Router · TanStack Query (cache de dados, só no painel) · Recharts (gráficos) · Lucide (ícones)
+
+**Organização:** monorepo com npm workspaces.
+
+## Estrutura de pastas
+
+```
+backend/src/
+  config/        variáveis de ambiente
+  database/      schema.sql, conexão, seed (dados de exemplo)
+  middlewares/   autenticação, permissões, validação, tratamento de erros
+  modules/       um diretório por assunto: rotas + validação
+    auth/ dashboard/ financeiro/ funcionarios/ producao/
+    equipamentos/ vagas/ contatos/ denuncias/ unidades/ publico/
+    contas/        área do candidato (cadastro, login, perfil, currículo, candidaturas)
+    candidaturas/  gestão das candidaturas no painel (RH)
+  utils/         CSV, datas, PDF, repositório genérico, erros HTTP
+backend/tests/   testes da API
+
+painel-gestao/src/
+  components/    ui/ (botões, tabela, modal...), charts/, forms/, layout/
+  context/       AuthContext (sessão do usuário)
+  hooks/         useRecurso (buscar/salvar/excluir com React Query)
+  lib/           cliente da API, formatação de números e datas, status
+  pages/         uma tela por arquivo
+
+site-institucional/
+  imagens-originais/  fotos originais em JPG (referência)
+site-institucional/src/
+  assets/imagens/ fotos otimizadas em WebP (usadas pelo site)
+  components/    cabeçalho, rodapé, blocos reutilizáveis
+  data/          textos institucionais (segurança, parceiros...) e imagens.js (fotos + textos alternativos)
+  context/       ContaContext (sessão da área do candidato)
+  lib/           cliente da API, monogramas dos parceiros, regras de candidatura
+  hooks/         useApi, useContador (números animados), useRevelar (animação ao rolar)
+  pages/         Home, Sobre, Operações, Segurança, Sustentabilidade, Parceiros,
+                 Carreiras, Contato, CanalDenuncias, Entrar
+  pages/minha-area/  MinhaArea (abas), Resumo, Perfil (currículo), Vagas, Denuncias
+```
+
+## Configuração
+
+Copie `backend/.env.example` para `backend/.env` para mudar a porta, o segredo do JWT ou o caminho do banco.
+Em produção, **troque o `JWT_SECRET`**.
