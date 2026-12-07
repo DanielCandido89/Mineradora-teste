@@ -28,7 +28,7 @@ Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
 
 - [x] **Etapa 1:** testar a API e o login (JWT) no Insomnia. Funcionaram: "A API está no ar?", "Login como admin", "Quem sou eu?", "Painel SEM token" (401), "Dashboard" (200), "Login como RH" (200) e "Listar despesas de 2026" com o RH (403, sem permissão).
 - [x] **Etapa 1b:** primeiro commit bem feito no GitHub Desktop
-- [ ] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
+- [x] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
 - [ ] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código)
 - [ ] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção"
 - [ ] **Etapa 5:** deploy do site e do painel na Vercel
