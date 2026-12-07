@@ -34,7 +34,7 @@ export function migrate() {
 
 /** Apaga todas as tabelas (usado pelo script de reset). */
 export function dropAll() {
-  const tabelas = ['candidaturas', 'curriculos', 'denuncias', 'contas', 'contatos', 'vagas', 'equipamentos', 'producao', 'lancamentos', 'funcionarios', 'unidades', 'usuarios']
+  const tabelas = ['redefinicoes_senha', 'candidaturas', 'curriculos', 'denuncias', 'contas', 'contatos', 'vagas', 'equipamentos', 'producao', 'lancamentos', 'funcionarios', 'unidades', 'usuarios']
   db.exec('PRAGMA foreign_keys = OFF;')
   for (const t of tabelas) db.exec(`DROP TABLE IF EXISTS ${t};`)
   db.exec('PRAGMA foreign_keys = ON;')

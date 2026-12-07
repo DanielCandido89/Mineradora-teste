@@ -1,0 +1,114 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { Router } from 'express'
+import bcrypt from 'bcryptjs'
+import rateLimit from 'express-rate-limit'
+import { z } from 'zod'
+import { env } from '../../config/env.js'
+import { db, transaction } from '../../database/connection.js'
+import { validate } from '../../middlewares/validate.js'
+import { enviarEmail } from '../../utils/email.js'
+import { HttpError } from '../../utils/httpError.js'
+import { emailSchema, senhaNova } from '../../utils/schemas.js'
+
+/*
+ * "Esqueceu a senha?" — usado pelo painel (tipo "usuario") e pelo site (tipo "conta").
+ *
+ * 1. POST /esqueci-senha    { email }          → se o e-mail existir, manda um link por e-mail
+ * 2. POST /redefinir-senha  { token, senha }   → o link traz o token; troca a senha
+ *
+ * Segurança:
+ * - A resposta do passo 1 é sempre a mesma, exista o e-mail ou não (não revela quem tem conta).
+ * - O token é aleatório (32 bytes) e no banco fica só o hash dele.
+ * - O link vale 30 minutos e funciona uma vez só. Pedir de novo cancela o link anterior.
+ */
+
+const VALIDADE_MINUTOS = 30
+
+const TIPOS = {
+  usuario: { tabela: 'usuarios', link: () => `${env.painelUrl}/redefinir-senha`, onde: 'no painel de gestão' },
+  conta: { tabela: 'contas', link: () => `${env.siteUrl}/redefinir-senha`, onde: 'na área do candidato' },
+}
+
+const MENSAGEM_PEDIDO =
+  'Se esse e-mail estiver cadastrado, enviamos um link para criar uma senha nova. Ele vale por 30 minutos.'
+const LINK_INVALIDO = 'Este link é inválido, já foi usado ou expirou. Peça um novo em "Esqueceu a senha?".'
+
+const hash = (token) => createHash('sha256').update(token).digest('hex')
+const agora = () => new Date().toISOString()
+
+const esqueciSchema = z.object({ email: emailSchema })
+const redefinirSchema = z.object({
+  token: z.string().trim().min(20, 'Link incompleto').max(200),
+  senha: senhaNova,
+})
+
+const limitar = (limit, erro) =>
+  rateLimit({ windowMs: 15 * 60 * 1000, limit, skip: () => env.isTest, message: { erro } })
+
+/** Cria o router de redefinição de senha para o painel ("usuario") ou para o site ("conta"). */
+export function rotasDeRedefinicao(tipo) {
+  const { tabela, link, onde } = TIPOS[tipo]
+  const router = Router()
+
+  router.post(
+    '/esqueci-senha',
+    limitar(5, 'Muitos pedidos de troca de senha. Aguarde alguns minutos.'),
+    validate({ body: esqueciSchema }),
+    (req, res) => {
+      const dono = db.prepare(`SELECT id, nome, email FROM ${tabela} WHERE email = ?`).get(req.valid.body.email)
+
+      if (dono) {
+        const token = randomBytes(32).toString('base64url')
+        const expira = new Date(Date.now() + VALIDADE_MINUTOS * 60 * 1000).toISOString()
+
+        transaction(() => {
+          // Limpa pedidos vencidos de todo mundo e os pedidos anteriores desta pessoa
+          db.prepare('DELETE FROM redefinicoes_senha WHERE expira_em < ?').run(agora())
+          db.prepare('DELETE FROM redefinicoes_senha WHERE tipo = ? AND dono_id = ?').run(tipo, dono.id)
+          db.prepare('INSERT INTO redefinicoes_senha (tipo, dono_id, token_hash, expira_em) VALUES (?, ?, ?, ?)').run(
+            tipo, dono.id, hash(token), expira,
+          )
+        })
+
+        const primeiroNome = dono.nome.split(' ')[0]
+        // Sem "await": a resposta não espera o e-mail sair (e não fica mais lenta quando o e-mail existe)
+        enviarEmail({
+          para: dono.email,
+          assunto: 'Serra Alta Mineração — troca de senha',
+          texto:
+            `Olá, ${primeiroNome}!\n\n` +
+            `Recebemos um pedido para trocar a sua senha ${onde} da Serra Alta Mineração.\n` +
+            `Para criar uma senha nova, abra o link abaixo. Ele vale por ${VALIDADE_MINUTOS} minutos e funciona uma vez só:\n\n` +
+            `${link()}?token=${token}\n\n` +
+            'Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma.',
+        }).catch((erro) => console.error('Falha ao enviar e-mail de troca de senha:', erro))
+      }
+
+      res.json({ mensagem: MENSAGEM_PEDIDO })
+    },
+  )
+
+  router.post(
+    '/redefinir-senha',
+    limitar(10, 'Muitas tentativas. Aguarde alguns minutos.'),
+    validate({ body: redefinirSchema }),
+    (req, res) => {
+      const { token, senha } = req.valid.body
+      const novoHash = bcrypt.hashSync(senha, 10)
+
+      transaction(() => {
+        const pedido = db.prepare('SELECT * FROM redefinicoes_senha WHERE token_hash = ? AND tipo = ?').get(hash(token), tipo)
+        if (!pedido || pedido.usado_em || pedido.expira_em < agora()) throw new HttpError(400, LINK_INVALIDO)
+
+        const { changes } = db.prepare(`UPDATE ${tabela} SET senha_hash = ? WHERE id = ?`).run(novoHash, pedido.dono_id)
+        if (!changes) throw new HttpError(400, LINK_INVALIDO) // a conta foi apagada depois do pedido
+
+        db.prepare('UPDATE redefinicoes_senha SET usado_em = ? WHERE id = ?').run(agora(), pedido.id)
+      })
+
+      res.json({ mensagem: 'Senha alterada. Você já pode entrar com a senha nova.' })
+    },
+  )
+
+  return router
+}

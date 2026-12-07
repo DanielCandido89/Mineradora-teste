@@ -16,3 +16,13 @@ export const filtroPeriodo = z.object({
   fim: dataISO.optional(),
   unidade_id: z.coerce.number().int().positive().optional(),
 })
+
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email('E-mail inválido')).pipe(z.string().max(120))
+
+/** Regra de senha nova (cadastro, troca e redefinição): 8+ caracteres, com letras e números. */
+export const senhaNova = z
+  .string()
+  .min(8, 'A senha precisa de pelo menos 8 caracteres')
+  .max(72, 'Senha longa demais') // limite do bcrypt
+  .regex(/[A-Za-z]/, 'Use pelo menos uma letra')
+  .regex(/\d/, 'Use pelo menos um número')

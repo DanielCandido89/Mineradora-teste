@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { Briefcase, Eye, EyeOff, FileUp, LoaderCircle, LogIn, ShieldCheck, UserPlus } from 'lucide-react'
 import { CampoSite, EMAIL_VALIDO, errosDaApi } from '../components/Formulario'
@@ -71,11 +71,13 @@ export default function Entrar() {
       navigate(voltar, { replace: true })
     } catch (err) {
       setErros(errosDaApi(err))
-      setEstado({ tipo: 'erro', mensagem: err.message })
+      setEstado({ tipo: 'erro', mensagem: err.message, status: err.status })
     }
   }
 
   const forca = forcaSenha(form.senha)
+  // Leva o e-mail já digitado para a tela de "Esqueceu a senha?"
+  const linkEsqueci = form.email ? `/esqueci-senha?email=${encodeURIComponent(form.email)}` : '/esqueci-senha'
 
   return (
     <>
@@ -152,6 +154,13 @@ export default function Entrar() {
                     <span className="text-xs text-stone-500">Senha {forca.rotulo}</span>
                   </div>
                 )}
+                {modo === 'entrar' && (
+                  <div className="mt-2 text-right">
+                    <Link to={linkEsqueci} className="text-xs font-semibold text-ocre-600 hover:underline">
+                      Esqueceu a senha?
+                    </Link>
+                  </div>
+                )}
               </CampoSite>
 
               {modo === 'cadastro' && (
@@ -166,7 +175,17 @@ export default function Entrar() {
                 </div>
               )}
 
-              {estado.tipo === 'erro' && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{estado.mensagem}</p>}
+              {estado.tipo === 'erro' && (
+                <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                  <p>{estado.mensagem}</p>
+                  {/* Errou e-mail ou senha: oferece a troca de senha ali mesmo */}
+                  {modo === 'entrar' && estado.status === 401 && (
+                    <Link to={linkEsqueci} className="mt-1 inline-block font-semibold underline">
+                      Esqueceu a senha? Crie uma nova
+                    </Link>
+                  )}
+                </div>
+              )}
 
               <button type="submit" className="btn btn-primario w-full" disabled={estado.tipo === 'enviando'}>
                 {estado.tipo === 'enviando' && <LoaderCircle className="size-4 animate-spin" aria-hidden />}

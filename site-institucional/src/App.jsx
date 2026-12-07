@@ -11,6 +11,8 @@ const Parceiros = lazy(() => import('./pages/Parceiros'))
 const CanalDenuncias = lazy(() => import('./pages/CanalDenuncias'))
 const Carreiras = lazy(() => import('./pages/Carreiras'))
 const Entrar = lazy(() => import('./pages/Entrar'))
+const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha'))
+const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'))
 const MinhaArea = lazy(() => import('./pages/minha-area/MinhaArea'))
 const Resumo = lazy(() => import('./pages/minha-area/Resumo'))
 const Perfil = lazy(() => import('./pages/minha-area/Perfil'))
@@ -34,6 +36,8 @@ export default function App() {
           <Route path="carreiras" element={<Carreiras />} />
           <Route path="contato" element={<Contato />} />
           <Route path="entrar" element={<Entrar />} />
+          <Route path="esqueci-senha" element={<EsqueciSenha />} />
+          <Route path="redefinir-senha" element={<RedefinirSenha />} />
           <Route path="minha-area" element={<MinhaArea />}>
             <Route index element={<Resumo />} />
             <Route path="perfil" element={<Perfil />} />

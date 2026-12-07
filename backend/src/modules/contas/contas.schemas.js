@@ -1,13 +1,6 @@
 import { z } from 'zod'
 import { ESCOLARIDADES } from '@serra-alta/shared'
-
-const email = z.string().trim().toLowerCase().pipe(z.email('E-mail inválido')).pipe(z.string().max(120))
-const senhaNova = z
-  .string()
-  .min(8, 'A senha precisa de pelo menos 8 caracteres')
-  .max(72, 'Senha longa demais') // limite do bcrypt
-  .regex(/[A-Za-z]/, 'Use pelo menos uma letra')
-  .regex(/\d/, 'Use pelo menos um número')
+import { emailSchema as email, senhaNova } from '../../utils/schemas.js'
 
 // Campo de texto opcional: string vazia vira null
 const opcional = (max) =>

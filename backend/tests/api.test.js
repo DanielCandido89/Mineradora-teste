@@ -9,6 +9,8 @@ import request from 'supertest'
 
 const { app } = await import('../src/app.js')
 const { seed } = await import('../src/database/seed.js')
+const { caixaDeTeste } = await import('../src/utils/email.js')
+const { db } = await import('../src/database/connection.js')
 
 const login = async (email) => {
   const res = await request(app).post('/api/auth/login').send({ email, senha: 'serra123' })
@@ -288,5 +290,81 @@ describe('área do candidato', () => {
     assert.equal(ok.status, 204)
     const lista = await request(app).get('/api/candidaturas').set('Authorization', `Bearer ${tokenRh}`)
     assert.ok(!lista.body.some((c) => c.email === 'pessoa@exemplo.com'))
+  })
+})
+
+describe('esqueceu a senha', () => {
+  /** Tira o token do link que foi "enviado" no último e-mail para esse endereço. */
+  const tokenDoEmail = (para) => {
+    const email = caixaDeTeste.findLast((e) => e.para === para)
+    return email?.texto.match(/token=([\w-]+)/)?.[1]
+  }
+
+  test('e-mail que não existe recebe a mesma resposta e nenhum e-mail sai', async () => {
+    const antes = caixaDeTeste.length
+    const existe = await request(app).post('/api/auth/esqueci-senha').send({ email: 'operacoes@serraalta.com' })
+    const naoExiste = await request(app).post('/api/auth/esqueci-senha').send({ email: 'ninguem@serraalta.com' })
+    assert.equal(existe.status, 200)
+    assert.equal(naoExiste.status, 200)
+    assert.deepEqual(existe.body, naoExiste.body) // não revela quem tem conta
+    assert.equal(caixaDeTeste.length, antes + 1)
+  })
+
+  test('painel: o link troca a senha uma vez só', async () => {
+    await request(app).post('/api/auth/esqueci-senha').send({ email: 'operacoes@serraalta.com' })
+    const token = tokenDoEmail('operacoes@serraalta.com')
+    assert.ok(token)
+    assert.match(caixaDeTeste.at(-1).texto, /localhost:5174\/redefinir-senha\?token=/)
+
+    const fraca = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'abc' })
+    assert.equal(fraca.status, 400)
+
+    const ok = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'novaSenha2026' })
+    assert.equal(ok.status, 200)
+
+    const deNovo = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'outraSenha2026' })
+    assert.equal(deNovo.status, 400)
+
+    const antiga = await request(app).post('/api/auth/login').send({ email: 'operacoes@serraalta.com', senha: 'serra123' })
+    assert.equal(antiga.status, 401)
+    const nova = await request(app).post('/api/auth/login').send({ email: 'operacoes@serraalta.com', senha: 'novaSenha2026' })
+    assert.equal(nova.status, 200)
+  })
+
+  test('pedir de novo cancela o link anterior', async () => {
+    await request(app).post('/api/public/conta/esqueci-senha').send({ email: 'candidato@exemplo.com' })
+    const primeiro = tokenDoEmail('candidato@exemplo.com')
+    await request(app).post('/api/public/conta/esqueci-senha').send({ email: 'candidato@exemplo.com' })
+    const segundo = tokenDoEmail('candidato@exemplo.com')
+    assert.notEqual(primeiro, segundo)
+
+    const velho = await request(app).post('/api/public/conta/redefinir-senha').send({ token: primeiro, senha: 'novaSenha2026' })
+    assert.equal(velho.status, 400)
+    const atual = await request(app).post('/api/public/conta/redefinir-senha').send({ token: segundo, senha: 'novaSenha2026' })
+    assert.equal(atual.status, 200)
+
+    const login = await request(app).post('/api/public/conta/login').send({ email: 'candidato@exemplo.com', senha: 'novaSenha2026' })
+    assert.equal(login.status, 200)
+  })
+
+  test('link do site não serve no painel (e vice-versa)', async () => {
+    await request(app).post('/api/public/conta/esqueci-senha').send({ email: 'candidato@exemplo.com' })
+    const token = tokenDoEmail('candidato@exemplo.com')
+    assert.match(caixaDeTeste.at(-1).texto, /localhost:5173\/redefinir-senha\?token=/)
+    const noPainel = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'novaSenha2026' })
+    assert.equal(noPainel.status, 400)
+  })
+
+  test('link expirado não funciona', async () => {
+    await request(app).post('/api/auth/esqueci-senha').send({ email: 'financeiro@serraalta.com' })
+    const token = tokenDoEmail('financeiro@serraalta.com')
+    db.prepare("UPDATE redefinicoes_senha SET expira_em = '2000-01-01T00:00:00.000Z'").run()
+    const res = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'novaSenha2026' })
+    assert.equal(res.status, 400)
+  })
+
+  test('token inventado não funciona', async () => {
+    const res = await request(app).post('/api/auth/redefinir-senha').send({ token: 'x'.repeat(43), senha: 'novaSenha2026' })
+    assert.equal(res.status, 400)
   })
 })

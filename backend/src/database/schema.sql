@@ -162,3 +162,16 @@ CREATE TABLE IF NOT EXISTS contatos (
   lido       INTEGER NOT NULL DEFAULT 0,
   criado_em  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Pedidos de "Esqueceu a senha?" (painel e site). O link enviado por e-mail leva um código
+-- secreto; aqui fica só o HASH dele, então quem vê o banco não consegue usar o link.
+CREATE TABLE IF NOT EXISTS redefinicoes_senha (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  tipo         TEXT NOT NULL CHECK (tipo IN ('usuario', 'conta')), -- usuario = painel, conta = site
+  dono_id      INTEGER NOT NULL,  -- id em "usuarios" ou em "contas", conforme o tipo
+  token_hash   TEXT NOT NULL UNIQUE,
+  expira_em    TEXT NOT NULL,     -- data/hora ISO (UTC)
+  usado_em     TEXT,              -- preenchido quando o link é usado: cada link vale uma vez só
+  criado_em    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_redefinicoes_dono ON redefinicoes_senha (tipo, dono_id);

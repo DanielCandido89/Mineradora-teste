@@ -12,5 +12,8 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '8h',
   dbPath: dbPath === ':memory:' ? dbPath : path.resolve(raizBackend, dbPath),
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174').split(','),
+  // Endereços usados para montar o link de "Esqueceu a senha?" que vai no e-mail
+  siteUrl: (process.env.SITE_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
+  painelUrl: (process.env.PAINEL_URL ?? 'http://localhost:5174').replace(/\/$/, ''),
   isTest: process.env.NODE_ENV === 'test',
 }

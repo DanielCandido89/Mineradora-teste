@@ -9,6 +9,7 @@ import { validate } from '../../middlewares/validate.js'
 import { HttpError, notFoundError } from '../../utils/httpError.js'
 import { enviarPdf } from '../../utils/pdf.js'
 import { idParams } from '../../utils/schemas.js'
+import { rotasDeRedefinicao } from '../senha/redefinicao.routes.js'
 import {
   cadastroSchema, candidaturaSchema, excluirContaSchema, loginContaSchema, perfilSchema, trocarSenhaSchema,
 } from './contas.schemas.js'
@@ -60,6 +61,9 @@ router.post(
     res.json({ token: assinarTokenConta(conta), conta: contaPublica(conta.id) })
   },
 )
+
+// "Esqueceu a senha?" do site: POST /api/public/conta/esqueci-senha e /redefinir-senha
+router.use(rotasDeRedefinicao('conta'))
 
 // ---------- Daqui para baixo, só com login de conta do site ----------
 router.use(authenticateConta)

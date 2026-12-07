@@ -8,6 +8,7 @@ import { db } from '../../database/connection.js'
 import { authenticate } from '../../middlewares/auth.js'
 import { validate } from '../../middlewares/validate.js'
 import { HttpError } from '../../utils/httpError.js'
+import { rotasDeRedefinicao } from '../senha/redefinicao.routes.js'
 
 const router = Router()
 
@@ -40,6 +41,9 @@ router.post('/login', limitarLogin, validate({ body: loginSchema }), (req, res) 
   })
   res.json({ token, usuario: publico(usuario) })
 })
+
+// "Esqueceu a senha?" do painel: POST /api/auth/esqueci-senha e /api/auth/redefinir-senha
+router.use(rotasDeRedefinicao('usuario'))
 
 router.get('/me', authenticate, (req, res) => {
   const usuario = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(req.user.sub)

@@ -16,6 +16,8 @@ const Mensagens = lazy(() => import('./pages/Mensagens'))
 const Denuncias = lazy(() => import('./pages/Denuncias'))
 const Candidaturas = lazy(() => import('./pages/Candidaturas'))
 const NaoEncontrada = lazy(() => import('./pages/NaoEncontrada'))
+const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha'))
+const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'))
 
 const protegida = (modulo, Pagina) => (
   <RotaProtegida modulo={modulo}>
@@ -29,6 +31,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/esqueci-senha" element={<Suspense fallback={<Carregando />}><EsqueciSenha /></Suspense>} />
+      <Route path="/redefinir-senha" element={<Suspense fallback={<Carregando />}><RedefinirSenha /></Suspense>} />
       <Route
         element={
           <RotaProtegida>
