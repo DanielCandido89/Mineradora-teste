@@ -1,0 +1,269 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_source": "serra-alta-mineracao",
+  "resources": [
+    {
+      "_id": "wrk_serra_alta",
+      "_type": "workspace",
+      "parentId": null,
+      "name": "Serra Alta API",
+      "description": "Coleção de estudo da API da Serra Alta Mineração (Express + JWT).",
+      "scope": "collection"
+    },
+    {
+      "_id": "env_base",
+      "_type": "environment",
+      "parentId": "wrk_serra_alta",
+      "name": "Base Environment",
+      "data": {}
+    },
+    {
+      "_id": "env_local",
+      "_type": "environment",
+      "parentId": "env_base",
+      "name": "Local (meu computador)",
+      "color": "#2e7d32",
+      "metaSortKey": 1,
+      "data": {
+        "base_url": "http://localhost:3333/api",
+        "token": "",
+        "token_conta": ""
+      }
+    },
+    {
+      "_id": "env_producao",
+      "_type": "environment",
+      "parentId": "env_base",
+      "name": "Produção (Railway)",
+      "color": "#c62828",
+      "metaSortKey": 2,
+      "data": {
+        "base_url": "https://TROCAR-PELO-ENDERECO-DO-RAILWAY.up.railway.app/api",
+        "token": "",
+        "token_conta": ""
+      }
+    },
+
+    {
+      "_id": "fld_1",
+      "_type": "request_group",
+      "parentId": "wrk_serra_alta",
+      "name": "1. Comece aqui (sem login)",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_health",
+      "_type": "request",
+      "parentId": "fld_1",
+      "name": "A API está no ar?",
+      "method": "GET",
+      "url": "{{ _.base_url }}/health",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_vagas_publicas",
+      "_type": "request",
+      "parentId": "fld_1",
+      "name": "Vagas abertas (rota pública do site)",
+      "method": "GET",
+      "url": "{{ _.base_url }}/public/vagas",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_sem_token",
+      "_type": "request",
+      "parentId": "fld_1",
+      "name": "Painel SEM token (deve dar 401)",
+      "method": "GET",
+      "url": "{{ _.base_url }}/dashboard",
+      "metaSortKey": 3
+    },
+
+    {
+      "_id": "fld_2",
+      "_type": "request_group",
+      "parentId": "wrk_serra_alta",
+      "name": "2. Login do painel (gera o JWT)",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_login_admin",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Login como admin",
+      "method": "POST",
+      "url": "{{ _.base_url }}/auth/login",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"admin@serraalta.com\",\n  \"senha\": \"serra123\"\n}"
+      },
+      "afterResponseScript": "const corpo = insomnia.response.json();\nif (corpo.token) insomnia.environment.set('token', corpo.token);",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_login_rh",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Login como RH (acesso limitado)",
+      "method": "POST",
+      "url": "{{ _.base_url }}/auth/login",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"rh@serraalta.com\",\n  \"senha\": \"serra123\"\n}"
+      },
+      "afterResponseScript": "const corpo = insomnia.response.json();\nif (corpo.token) insomnia.environment.set('token', corpo.token);",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_login_errado",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Login com senha errada (deve dar 401)",
+      "method": "POST",
+      "url": "{{ _.base_url }}/auth/login",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"admin@serraalta.com\",\n  \"senha\": \"senhaerrada\"\n}"
+      },
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_me",
+      "_type": "request",
+      "parentId": "fld_2",
+      "name": "Quem sou eu? (lê o token)",
+      "method": "GET",
+      "url": "{{ _.base_url }}/auth/me",
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 4
+    },
+
+    {
+      "_id": "fld_3",
+      "_type": "request_group",
+      "parentId": "wrk_serra_alta",
+      "name": "3. Painel (precisa do token)",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_dashboard",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Dashboard",
+      "method": "GET",
+      "url": "{{ _.base_url }}/dashboard",
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_funcionarios",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Listar funcionários",
+      "method": "GET",
+      "url": "{{ _.base_url }}/funcionarios",
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_lancamentos",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Listar despesas de 2026 (RH recebe 403)",
+      "method": "GET",
+      "url": "{{ _.base_url }}/lancamentos",
+      "parameters": [
+        { "name": "tipo", "value": "despesa" },
+        { "name": "inicio", "value": "2026-01-01" }
+      ],
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_criar_lancamento",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Criar lançamento",
+      "method": "POST",
+      "url": "{{ _.base_url }}/lancamentos",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"tipo\": \"despesa\",\n  \"descricao\": \"Teste feito pelo Insomnia\",\n  \"categoria\": \"Combustível\",\n  \"valor\": 1500.5,\n  \"data\": \"2026-12-07\",\n  \"unidade_id\": 1\n}"
+      },
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_excluir_lancamento",
+      "_type": "request",
+      "parentId": "fld_3",
+      "name": "Excluir lançamento (troque o número no fim da URL)",
+      "method": "DELETE",
+      "url": "{{ _.base_url }}/lancamentos/999",
+      "authentication": { "type": "bearer", "token": "{{ _.token }}" },
+      "metaSortKey": 5
+    },
+
+    {
+      "_id": "fld_4",
+      "_type": "request_group",
+      "parentId": "wrk_serra_alta",
+      "name": "4. Site público e área do candidato",
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_contato",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Enviar mensagem de contato",
+      "method": "POST",
+      "url": "{{ _.base_url }}/public/contato",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Teste Insomnia\",\n  \"email\": \"teste@exemplo.com\",\n  \"assunto\": \"Fornecedores\",\n  \"mensagem\": \"Mensagem enviada pelo Insomnia para testar a API.\"\n}"
+      },
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_login_candidato",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Login do candidato (token separado)",
+      "method": "POST",
+      "url": "{{ _.base_url }}/public/conta/login",
+      "headers": [{ "name": "Content-Type", "value": "application/json" }],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"email\": \"candidato@exemplo.com\",\n  \"senha\": \"serra123\"\n}"
+      },
+      "afterResponseScript": "const corpo = insomnia.response.json();\nif (corpo.token) insomnia.environment.set('token_conta', corpo.token);",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_minha_conta",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Minha conta",
+      "method": "GET",
+      "url": "{{ _.base_url }}/public/conta/me",
+      "authentication": { "type": "bearer", "token": "{{ _.token_conta }}" },
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_minhas_candidaturas",
+      "_type": "request",
+      "parentId": "fld_4",
+      "name": "Minhas candidaturas",
+      "method": "GET",
+      "url": "{{ _.base_url }}/public/conta/me/candidaturas",
+      "authentication": { "type": "bearer", "token": "{{ _.token_conta }}" },
+      "metaSortKey": 4
+    }
+  ]
+}

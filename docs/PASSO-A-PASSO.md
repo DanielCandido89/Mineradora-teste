@@ -1,0 +1,109 @@
+# Passo a passo: da máquina local ao deploy
+
+Roteiro de estudo da Serra Alta. Uma etapa por vez: só passe para a próxima quando a atual funcionar.
+
+## A missão
+
+- Foco principal na **API**
+- Sistema **end to end** (site → API → banco → painel)
+- Login com **JWT**
+- Ferramentas: **Insomnia**, **DBeaver**, **GitHub Desktop**, **Vercel** (frontend), **Railway** (API e banco)
+- **Deploy completo** e versionamento de verdade no GitHub
+
+## O plano: um repositório, três deploys
+
+O código fica num repositório só, e cada parte vai para uma plataforma.
+
+| Parte | Vai para | Usado com |
+|---|---|---|
+| `backend/` (API + JWT) | Railway (serviço Node) | Insomnia testa as rotas |
+| Banco de dados | Railway (PostgreSQL) | DBeaver conecta no banco online |
+| `site-institucional/` | Vercel (projeto 1) | |
+| `painel-gestao/` | Vercel (projeto 2) | |
+| Repositório inteiro | GitHub (`Mineradora-teste`) | GitHub Desktop |
+
+Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
+
+## Checklist
+
+- [ ] **Etapa 1:** testar a API e o login (JWT) no Insomnia
+- [ ] **Etapa 1b:** primeiro commit bem feito no GitHub Desktop
+- [ ] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
+- [ ] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código)
+- [ ] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção"
+- [ ] **Etapa 5:** deploy do site e do painel na Vercel
+- [ ] **Etapa 6:** teste ponta a ponta: cadastro no site → aparece no painel → aparece no DBeaver
+
+---
+
+## Etapa 1: testar a API e o login no Insomnia
+
+### 1. Ligar a API
+
+No terminal do VS Code (menu **Terminal → New Terminal**), dentro da pasta `Mineradora`, rode:
+
+```
+npm run dev:api
+```
+
+A API está no ar quando aparecer `API da Serra Alta rodando em http://localhost:3333/api`. **Deixe esse terminal aberto**: a API só responde enquanto ele estiver rodando.
+
+### 2. Importar a coleção no Insomnia
+
+1. Na tela inicial do Insomnia, clique em **Import**.
+2. Escolha o arquivo `Desktop\Mineradora\insomnia\serra-alta-api.json`.
+3. Abra a coleção **Serra Alta API**.
+4. No seletor de ambiente (onde está escrito "Base Environment"), escolha **Local (meu computador)**.
+
+### 3. Fazer as requisições na ordem das pastas
+
+Clique na requisição e depois em **Send**.
+
+| Pasta | O que fazer | O que deve acontecer |
+|---|---|---|
+| 1. Comece aqui | Rodar as 3 | A última dá **401**: o painel não aceita pedidos sem token |
+| 2. Login do painel | "Login como admin" e depois "Quem sou eu?" | O login devolve um `token` (o JWT); o "Quem sou eu?" mostra o admin |
+| 3. Painel | Rodar as requisições | Funcionam com o token do admin |
+| 3. Painel | Fazer "Login como RH" e depois "Listar despesas" | Dá **403**: o RH está logado, mas não tem permissão para o financeiro |
+| 4. Site público | "Login do candidato" e depois "Minha conta" | O candidato tem um token próprio, diferente do token do painel |
+
+**Se o "Quem sou eu?" der 401 logo depois do login,** a sua versão do Insomnia não salvou o token sozinha. Para resolver:
+
+1. Copie o valor do `token` da resposta do login, sem as aspas.
+2. Abra os ambientes (**Manage Environments**).
+3. Cole no campo `token` do ambiente "Local".
+
+**Se aparecer "Muitas tentativas de login",** é porque o login aceita só 10 tentativas a cada 15 minutos. Pare a API com `Ctrl+C` no terminal e ligue de novo.
+
+**Se der erro de conexão (ECONNREFUSED),** a API não está ligada. Volte ao passo 1.
+
+### Para entender o JWT
+
+Copie o token e cole em **jwt.io**. Você vai ver o que tem dentro: o id, o nome, o papel (admin ou rh) e a validade (`exp`).
+
+- **Qualquer pessoa consegue ler** o conteúdo de um token. Por isso nunca se coloca senha dentro dele.
+- O que impede alguém de trocar `"rh"` por `"admin"` é a **assinatura**. Só a API sabe gerá-la, porque só ela conhece o `JWT_SECRET`.
+- O token do candidato usa outra chave, então ele não funciona no painel, e o do painel não funciona na área do candidato.
+
+---
+
+## Etapa 1b: primeiro commit no GitHub Desktop
+
+1. Abra o GitHub Desktop. À esquerda aparecem os arquivos novos: `insomnia/serra-alta-api.json` e este `docs/PASSO-A-PASSO.md`.
+2. No campo **Summary**, embaixo à esquerda, escreva:
+   `Adiciona coleção do Insomnia e roteiro de estudo`
+3. Clique em **Commit to main**.
+4. Clique em **Push origin**, no topo, para mandar o commit para o GitHub.
+
+**Regra das mensagens de commit:** dizer *o que mudou*. "td" e "first commit" não ajudam ninguém daqui a um mês; "Adiciona login do candidato" ajuda.
+
+---
+
+## Quando voltar
+
+Abra este arquivo e diga ao Claude **em que passo travou** e **qual mensagem apareceu**. Um print ajuda muito.
+
+Logins de demonstração (senha `serra123` em todos):
+
+- **Painel:** admin@serraalta.com, rh@serraalta.com, financeiro@serraalta.com, operacoes@serraalta.com
+- **Site, área do candidato:** candidato@exemplo.com
