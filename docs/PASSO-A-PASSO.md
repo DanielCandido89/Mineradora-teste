@@ -26,7 +26,7 @@ Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
 
 ## Checklist
 
-- [ ] **Etapa 1:** testar a API e o login (JWT) no Insomnia
+- [x] **Etapa 1:** testar a API e o login (JWT) no Insomnia. Funcionaram: "A API está no ar?", "Login como admin", "Quem sou eu?", "Painel SEM token" (401), "Dashboard" (200), "Login como RH" (200) e "Listar despesas de 2026" com o RH (403, sem permissão).
 - [ ] **Etapa 1b:** primeiro commit bem feito no GitHub Desktop
 - [ ] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
 - [ ] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código)
@@ -53,7 +53,8 @@ A API está no ar quando aparecer `API da Serra Alta rodando em http://localhost
 1. Na tela inicial do Insomnia, clique em **Import**.
 2. Escolha o arquivo `Desktop\Mineradora\insomnia\serra-alta-api.json`.
 3. Abra a coleção **Serra Alta API**.
-4. No seletor de ambiente (onde está escrito "Base Environment"), escolha **Local (meu computador)**.
+
+O endereço local da API (`http://localhost:3333/api`) já vem no ambiente padrão. Não precisa escolher nada.
 
 ### 3. Fazer as requisições na ordem das pastas
 
@@ -71,7 +72,7 @@ Clique na requisição e depois em **Send**.
 
 1. Copie o valor do `token` da resposta do login, sem as aspas.
 2. Abra os ambientes (**Manage Environments**).
-3. Cole no campo `token` do ambiente "Local".
+3. Cole no campo `token` do ambiente padrão ("Base Environment").
 
 **Se aparecer "Muitas tentativas de login",** é porque o login aceita só 10 tentativas a cada 15 minutos. Pare a API com `Ctrl+C` no terminal e ligue de novo.
 

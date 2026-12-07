@@ -16,15 +16,6 @@
       "_type": "environment",
       "parentId": "wrk_serra_alta",
       "name": "Base Environment",
-      "data": {}
-    },
-    {
-      "_id": "env_local",
-      "_type": "environment",
-      "parentId": "env_base",
-      "name": "Local (meu computador)",
-      "color": "#2e7d32",
-      "metaSortKey": 1,
       "data": {
         "base_url": "http://localhost:3333/api",
         "token": "",
