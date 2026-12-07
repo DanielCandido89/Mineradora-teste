@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+/* Tokens da marca — viram classes do Tailwind (ex.: bg-ocre-500, font-display) */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", "Inter", ui-sans-serif, sans-serif;
+
+  --color-ocre-50: #fdf6ec;
+  --color-ocre-100: #f9e6cc;
+  --color-ocre-300: #eeb46c;
+  --color-ocre-400: #e69d45;
+  --color-ocre-500: #d98a2b;
+  --color-ocre-600: #b06c1a;
+  --color-ocre-700: #8a5313;
+
+  /* Cores das séries dos gráficos (paleta validada para daltonismo, nessa ordem) */
+  --color-serie-1: #257de0;
+  --color-serie-2: #f47230;
+  --color-serie-3: #00b894;
+  --color-serie-4: #f2a600;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-stone-100 text-stone-800 antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-display text-stone-900;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ocre-500;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-stone-200 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)];
+  }
+  .input {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400
+      transition focus:border-ocre-500 focus:ring-2 focus:ring-ocre-500/20 focus:outline-none disabled:bg-stone-50;
+  }
+  .input-erro {
+    @apply border-red-500 focus:border-red-500 focus:ring-red-500/20;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold tracking-wide text-stone-600 uppercase;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Recharts: tira o contorno azul ao clicar no gráfico */
+.recharts-wrapper *:focus {
+  outline: none;
+}

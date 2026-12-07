@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", "Inter", ui-sans-serif, sans-serif;
+
+  --color-pedra-950: #12110f;
+  --color-pedra-900: #1c1a17;
+  --color-pedra-800: #2a2723;
+  --color-pedra-700: #3b3731;
+  --color-areia-50: #faf7f1;
+  --color-areia-100: #f4efe6;
+  --color-areia-200: #e8dfcf;
+  --color-ocre-300: #eeb46c;
+  --color-ocre-400: #e69d45;
+  --color-ocre-500: #d98a2b;
+  --color-ocre-600: #b06c1a;
+  --color-ocre-700: #8a5313;
+
+  --animate-subir: subir 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-zoom-lento: zoom-lento 18s ease-out both;
+
+  @keyframes subir {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  /* Efeito "Ken Burns": a foto do topo se aproxima devagar */
+  @keyframes zoom-lento {
+    from { transform: scale(1.08); }
+    to { transform: scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-areia-50 text-pedra-800 antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-pedra-900;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ocre-500;
+  }
+}
+
+@layer components {
+  .container-site {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+  .tag {
+    @apply text-xs font-semibold tracking-[0.25em] text-ocre-600 uppercase;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition;
+  }
+  .btn-primario {
+    @apply bg-ocre-500 text-white hover:bg-ocre-600;
+  }
+  .btn-contorno {
+    @apply border border-current hover:bg-white/10;
+  }
+  .input {
+    @apply w-full rounded-lg border border-areia-200 bg-white px-4 py-3 text-sm text-pedra-900 placeholder:text-stone-400
+      transition focus:border-ocre-500 focus:ring-2 focus:ring-ocre-500/20 focus:outline-none;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Elementos com data-revelar aparecem ao entrar na tela (ver hooks/useRevelar.js) */
+[data-revelar] {
+  opacity: 0;
+}
+[data-revelar].visivel {
+  animation: var(--animate-subir);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-revelar] { opacity: 1; }
+  [data-revelar].visivel { animation: none; }
+  html { scroll-behavior: auto; }
+}

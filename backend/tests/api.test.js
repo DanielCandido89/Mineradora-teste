@@ -1,0 +1,292 @@
+// Testes de integração da API — rodam com: npm test
+// Usam um banco em memória, então não mexem nos seus dados.
+process.env.NODE_ENV = 'test'
+process.env.DB_PATH = ':memory:'
+
+import { before, describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import request from 'supertest'
+
+const { app } = await import('../src/app.js')
+const { seed } = await import('../src/database/seed.js')
+
+const login = async (email) => {
+  const res = await request(app).post('/api/auth/login').send({ email, senha: 'serra123' })
+  return res.body.token
+}
+
+let tokenAdmin
+let tokenRh
+
+before(async () => {
+  seed()
+  tokenAdmin = await login('admin@serraalta.com')
+  tokenRh = await login('rh@serraalta.com')
+})
+
+describe('autenticação', () => {
+  test('recusa senha errada', async () => {
+    const res = await request(app).post('/api/auth/login').send({ email: 'admin@serraalta.com', senha: 'errada123' })
+    assert.equal(res.status, 401)
+  })
+
+  test('bloqueia rota privada sem token', async () => {
+    const res = await request(app).get('/api/funcionarios')
+    assert.equal(res.status, 401)
+  })
+
+  test('RH não acessa o financeiro', async () => {
+    const res = await request(app).get('/api/lancamentos').set('Authorization', `Bearer ${tokenRh}`)
+    assert.equal(res.status, 403)
+  })
+
+  test('dashboard do RH não traz dados financeiros', async () => {
+    const res = await request(app).get('/api/dashboard').set('Authorization', `Bearer ${tokenRh}`)
+    assert.equal(res.status, 200)
+    assert.equal(res.body.financeiro, null)
+    assert.ok(res.body.pessoas)
+  })
+})
+
+describe('funcionários', () => {
+  test('cria, edita e remove', async () => {
+    const auth = { Authorization: `Bearer ${tokenAdmin}` }
+    const novo = {
+      nome: 'Teste da Silva', email: 'teste@serraalta.com', cargo: 'Geólogo', setor: 'Geologia',
+      unidade_id: 1, salario: 12000, admissao: '2026-01-10', turno: 'Administrativo', status: 'ativo',
+    }
+    const criado = await request(app).post('/api/funcionarios').set(auth).send(novo)
+    assert.equal(criado.status, 201)
+    assert.match(criado.body.matricula, /^SA\d{5}$/)
+
+    const editado = await request(app).put(`/api/funcionarios/${criado.body.id}`).set(auth).send({ ...novo, salario: 13000 })
+    assert.equal(editado.body.salario, 13000)
+    assert.equal(editado.body.matricula, criado.body.matricula)
+
+    const removido = await request(app).delete(`/api/funcionarios/${criado.body.id}`).set(auth)
+    assert.equal(removido.status, 204)
+  })
+
+  test('valida os campos', async () => {
+    const res = await request(app)
+      .post('/api/funcionarios')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ nome: 'A', salario: -5 })
+    assert.equal(res.status, 400)
+    assert.ok(res.body.detalhes.nome)
+    assert.ok(res.body.detalhes.salario)
+  })
+})
+
+describe('financeiro', () => {
+  test('rejeita categoria que não combina com o tipo', async () => {
+    const res = await request(app)
+      .post('/api/lancamentos')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ tipo: 'receita', descricao: 'Teste', categoria: 'Combustível', valor: 100, data: '2026-01-01' })
+    assert.equal(res.status, 400)
+    assert.ok(res.body.detalhes.categoria)
+  })
+
+  test('filtra por tipo e devolve totais', async () => {
+    const res = await request(app).get('/api/lancamentos?tipo=despesa').set('Authorization', `Bearer ${tokenAdmin}`)
+    assert.equal(res.status, 200)
+    assert.ok(res.body.itens.every((l) => l.tipo === 'despesa'))
+    assert.equal(res.body.totais.receitas, 0)
+  })
+})
+
+describe('canal de denúncias', () => {
+  test('denúncia anônima gera protocolo e descarta dados pessoais', async () => {
+    const res = await request(app).post('/api/public/denuncias').send({
+      categoria: 'Segurança do trabalho',
+      descricao: 'Equipamento de proteção coletiva removido da correia transportadora 2.',
+      anonimo: true,
+      nome: 'Não deveria ser salvo',
+      email: 'nao@salvar.com',
+    })
+    assert.equal(res.status, 201)
+    assert.match(res.body.protocolo, /^SA-[A-Z0-9]{4}-[A-Z0-9]{4}$/)
+
+    const lista = await request(app).get('/api/denuncias').set('Authorization', `Bearer ${tokenAdmin}`)
+    const salva = lista.body.find((d) => d.protocolo === res.body.protocolo)
+    assert.equal(salva.anonimo, 1)
+    assert.equal(salva.nome, null)
+    assert.equal(salva.email, null)
+  })
+
+  test('denúncia identificada exige nome e e-mail', async () => {
+    const res = await request(app).post('/api/public/denuncias').send({
+      categoria: 'Outros', descricao: 'Descrição com mais de trinta caracteres para passar.', anonimo: false,
+    })
+    assert.equal(res.status, 400)
+    assert.ok(res.body.detalhes.nome)
+    assert.ok(res.body.detalhes.email)
+  })
+
+  test('consulta pelo protocolo mostra só o andamento', async () => {
+    const res = await request(app).get('/api/public/denuncias/sa-demo-2026')
+    assert.equal(res.status, 200)
+    assert.equal(res.body.status, 'em_analise')
+    assert.ok(res.body.resposta)
+    assert.equal(res.body.descricao, undefined)
+    assert.equal(res.body.nome, undefined)
+  })
+
+  test('protocolo inexistente devolve 404', async () => {
+    const res = await request(app).get('/api/public/denuncias/SA-ZZZZ-ZZZZ')
+    assert.equal(res.status, 404)
+  })
+
+  test('só o admin vê e responde denúncias', async () => {
+    const rh = await request(app).get('/api/denuncias').set('Authorization', `Bearer ${tokenRh}`)
+    assert.equal(rh.status, 403)
+
+    const lista = await request(app).get('/api/denuncias').set('Authorization', `Bearer ${tokenAdmin}`)
+    const alvo = lista.body.find((d) => d.protocolo === 'SA-7KQ2-M9XH')
+    const atualizada = await request(app)
+      .patch(`/api/denuncias/${alvo.id}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ status: 'em_analise', resposta: 'Caso encaminhado ao comitê de ética.' })
+    assert.equal(atualizada.body.status, 'em_analise')
+
+    const publica = await request(app).get('/api/public/denuncias/SA-7KQ2-M9XH')
+    assert.equal(publica.body.resposta, 'Caso encaminhado ao comitê de ética.')
+  })
+})
+
+describe('site público', () => {
+  test('lista só vagas ativas', async () => {
+    const res = await request(app).get('/api/public/vagas')
+    assert.equal(res.status, 200)
+    assert.ok(res.body.length > 0)
+    assert.ok(res.body.every((v) => !('ativa' in v) || v.ativa === 1))
+  })
+
+  test('recebe mensagem de contato e ela aparece no painel', async () => {
+    const enviada = await request(app).post('/api/public/contato').send({
+      nome: 'Maria Teste', email: 'maria@exemplo.com', assunto: 'Imprensa', mensagem: 'Gostaria de uma entrevista.',
+    })
+    assert.equal(enviada.status, 201)
+
+    const lista = await request(app).get('/api/contatos').set('Authorization', `Bearer ${tokenRh}`)
+    assert.ok(lista.body.some((c) => c.id === enviada.body.id && c.lido === 0))
+  })
+
+  test('descarta envio de robô (honeypot preenchido)', async () => {
+    const res = await request(app).post('/api/public/contato').send({
+      nome: 'Robô', email: 'bot@exemplo.com', assunto: 'Outros', mensagem: 'spam spam spam', site: 'http://spam',
+    })
+    assert.equal(res.status, 400)
+  })
+})
+
+describe('área do candidato', () => {
+  const PDF = Buffer.from('%PDF-1.4\n% currículo de teste\n%%EOF\n', 'latin1')
+  let token
+  let vagaId
+
+  before(async () => {
+    const res = await request(app).post('/api/public/conta/cadastro').send({
+      nome: 'Pessoa Teste', email: 'pessoa@exemplo.com', senha: 'segura123', aceite: true,
+    })
+    assert.equal(res.status, 201)
+    assert.equal(res.body.conta.senha_hash, undefined)
+    token = res.body.token
+    vagaId = (await request(app).get('/api/public/vagas')).body[0].id
+  })
+
+  const comConta = (req) => req.set('Authorization', `Bearer ${token}`)
+
+  test('cadastro recusa e-mail repetido e senha fraca', async () => {
+    const repetido = await request(app).post('/api/public/conta/cadastro').send({
+      nome: 'Outra Pessoa', email: 'pessoa@exemplo.com', senha: 'segura123', aceite: true,
+    })
+    assert.equal(repetido.status, 409)
+    const fraca = await request(app).post('/api/public/conta/cadastro').send({
+      nome: 'Outra Pessoa', email: 'outra@exemplo.com', senha: '12345678', aceite: true,
+    })
+    assert.equal(fraca.status, 400)
+  })
+
+  test('login da conta funciona e o token NÃO abre o painel', async () => {
+    const login = await request(app).post('/api/public/conta/login').send({ email: 'pessoa@exemplo.com', senha: 'segura123' })
+    assert.equal(login.status, 200)
+    const painel = await request(app).get('/api/funcionarios').set('Authorization', `Bearer ${login.body.token}`)
+    assert.equal(painel.status, 401)
+    // E o token do painel também não abre a área do candidato
+    const inverso = await request(app).get('/api/public/conta/me').set('Authorization', `Bearer ${tokenAdmin}`)
+    assert.equal(inverso.status, 401)
+  })
+
+  test('vagas públicas mostram escolaridade e quantidade', async () => {
+    const [vaga] = (await request(app).get('/api/public/vagas')).body
+    assert.ok('escolaridade' in vaga && 'experiencia' in vaga && vaga.quantidade >= 1)
+  })
+
+  test('só aceita currículo em PDF de verdade', async () => {
+    const falso = await comConta(request(app).put('/api/public/conta/me/curriculo'))
+      .set('Content-Type', 'application/pdf')
+      .send(Buffer.from('não sou um pdf'))
+    assert.equal(falso.status, 400)
+  })
+
+  test('candidatura exige currículo, depois funciona uma vez só', async () => {
+    const semCv = await comConta(request(app).post('/api/public/conta/me/candidaturas')).send({ vaga_id: vagaId })
+    assert.equal(semCv.status, 400)
+
+    const cv = await comConta(request(app).put('/api/public/conta/me/curriculo'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-Nome-Arquivo', encodeURIComponent('../../meu currículo.pdf'))
+      .send(PDF)
+    assert.equal(cv.status, 200)
+    assert.equal(cv.body.curriculo.nome_arquivo, 'meu currículo.pdf') // caminho removido
+
+    const ok = await comConta(request(app).post('/api/public/conta/me/candidaturas')).send({ vaga_id: vagaId, mensagem: 'Tenho interesse!' })
+    assert.equal(ok.status, 201)
+    assert.equal(ok.body.status, 'enviada')
+
+    const repetida = await comConta(request(app).post('/api/public/conta/me/candidaturas')).send({ vaga_id: vagaId })
+    assert.equal(repetida.status, 409)
+  })
+
+  test('RH vê a candidatura, baixa o currículo e muda o status', async () => {
+    const lista = await request(app).get(`/api/candidaturas?vaga_id=${vagaId}`).set('Authorization', `Bearer ${tokenRh}`)
+    const minha = lista.body.find((c) => c.email === 'pessoa@exemplo.com')
+    assert.ok(minha)
+
+    const pdf = await request(app).get(`/api/candidaturas/${minha.id}/curriculo`).set('Authorization', `Bearer ${tokenRh}`)
+    assert.equal(pdf.status, 200)
+    assert.equal(pdf.headers['content-type'], 'application/pdf')
+
+    await request(app).patch(`/api/candidaturas/${minha.id}`).set('Authorization', `Bearer ${tokenRh}`).send({ status: 'entrevista' })
+    const minhas = await comConta(request(app).get('/api/public/conta/me/candidaturas'))
+    assert.equal(minhas.body.find((c) => c.id === minha.id).status, 'entrevista')
+
+    // Já avançou: não dá mais para desistir
+    const desistir = await comConta(request(app).delete(`/api/public/conta/me/candidaturas/${minha.id}`))
+    assert.equal(desistir.status, 400)
+  })
+
+  test('histórico de denúncias: identificada aparece, anônima não', async () => {
+    const base = { categoria: 'Segurança do trabalho', descricao: 'Relato de teste com mais de trinta caracteres para validar.' }
+    const identificada = await comConta(request(app).post('/api/public/denuncias')).send({
+      ...base, anonimo: false, nome: 'Pessoa Teste', email: 'pessoa@exemplo.com',
+    })
+    const anonima = await comConta(request(app).post('/api/public/denuncias')).send({ ...base, anonimo: true })
+
+    const historico = await comConta(request(app).get('/api/public/conta/me/denuncias'))
+    const protocolos = historico.body.map((d) => d.protocolo)
+    assert.ok(protocolos.includes(identificada.body.protocolo))
+    assert.ok(!protocolos.includes(anonima.body.protocolo))
+  })
+
+  test('excluir a conta apaga candidaturas e currículo', async () => {
+    const errada = await comConta(request(app).delete('/api/public/conta/me')).send({ senha: 'errada' })
+    assert.equal(errada.status, 400)
+    const ok = await comConta(request(app).delete('/api/public/conta/me')).send({ senha: 'segura123' })
+    assert.equal(ok.status, 204)
+    const lista = await request(app).get('/api/candidaturas').set('Authorization', `Bearer ${tokenRh}`)
+    assert.ok(!lista.body.some((c) => c.email === 'pessoa@exemplo.com'))
+  })
+})

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Gestão — Serra Alta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ===== MENU LATERAL ===== -->
+    <aside class="lateral">
+        <div class="logo">▲ Serra Alta <small>Gestão</small></div>
+
+        <nav class="abas">
+            <button class="aba ativa" data-aba="resumo">📊 Resumo</button>
+            <button class="aba" data-aba="funcionarios">👷 Funcionários</button>
+            <button class="aba" data-aba="financas">💰 Finanças</button>
+        </nav>
+
+        <div class="lateral__rodape">
+            <a href="../site-institucional/index.html">← Ver site</a>
+            <button id="btnResetar" class="link-btn">Restaurar dados de exemplo</button>
+        </div>
+    </aside>
+
+    <main class="conteudo">
+
+        <!-- ===================== RESUMO ===================== -->
+        <section class="painel ativo" id="resumo">
+            <h1>Resumo geral</h1>
+
+            <div class="kpis">
+                <div class="kpi">
+                    <span>Receitas</span>
+                    <strong id="kpiReceitas" class="positivo">R$ 0</strong>
+                </div>
+                <div class="kpi">
+                    <span>Despesas</span>
+                    <strong id="kpiDespesas" class="negativo">R$ 0</strong>
+                </div>
+                <div class="kpi kpi--destaque">
+                    <span>Lucro</span>
+                    <strong id="kpiLucro">R$ 0</strong>
+                </div>
+                <div class="kpi">
+                    <span>Funcionários</span>
+                    <strong id="kpiFuncionarios">0</strong>
+                </div>
+                <div class="kpi">
+                    <span>Folha mensal</span>
+                    <strong id="kpiFolha">R$ 0</strong>
+                </div>
+            </div>
+
+            <div class="grade-2">
+                <div class="bloco">
+                    <h2>Receitas x Despesas (últimos 6 meses)</h2>
+                    <div class="legenda">
+                        <span><i class="cor-receita"></i> Receitas</span>
+                        <span><i class="cor-despesa"></i> Despesas</span>
+                    </div>
+                    <div class="grafico" id="grafico"></div>
+                </div>
+
+                <div class="bloco">
+                    <h2>Despesas por categoria</h2>
+                    <ul class="categorias" id="listaCategorias"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== FUNCIONÁRIOS ===================== -->
+        <section class="painel" id="funcionarios">
+            <h1>Funcionários</h1>
+
+            <form class="bloco form" id="formFuncionario">
+                <h2 id="tituloFormFunc">Novo funcionário</h2>
+                <input type="hidden" id="funcId">
+                <div class="form__grade">
+                    <label>Nome
+                        <input type="text" id="funcNome" required>
+                    </label>
+                    <label>Cargo
+                        <input type="text" id="funcCargo" required>
+                    </label>
+                    <label>Setor
+                        <select id="funcSetor" required>
+                            <option>Extração</option>
+                            <option>Beneficiamento</option>
+                            <option>Manutenção</option>
+                            <option>Segurança</option>
+                            <option>Administrativo</option>
+                            <option>Meio Ambiente</option>
+                        </select>
+                    </label>
+                    <label>Salário (R$)
+                        <input type="number" id="funcSalario" min="0" step="0.01" required>
+                    </label>
+                    <label>Admissão
+                        <input type="date" id="funcAdmissao" required>
+                    </label>
+                </div>
+                <div class="form__acoes">
+                    <button type="submit" class="btn">Salvar</button>
+                    <button type="button" class="btn btn--fantasma" id="btnCancelarFunc">Cancelar</button>
+                </div>
+            </form>
+
+            <div class="bloco">
+                <div class="bloco__topo">
+                    <h2>Lista de funcionários</h2>
+                    <input type="search" id="buscaFunc" placeholder="Buscar por nome, cargo ou setor...">
+                </div>
+                <div class="tabela-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Cargo</th>
+                                <th>Setor</th>
+                                <th>Salário</th>
+                                <th>Admissão</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaFuncionarios"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================== FINANÇAS ===================== -->
+        <section class="painel" id="financas">
+            <h1>Finanças</h1>
+
+            <form class="bloco form" id="formLancamento">
+                <h2>Novo lançamento</h2>
+                <div class="form__grade">
+                    <label>Tipo
+                        <select id="lancTipo">
+                            <option value="receita">Receita</option>
+                            <option value="despesa">Despesa</option>
+                        </select>
+                    </label>
+                    <label>Descrição
+                        <input type="text" id="lancDescricao" required>
+                    </label>
+                    <label>Categoria
+                        <select id="lancCategoria"></select>
+                    </label>
+                    <label>Valor (R$)
+                        <input type="number" id="lancValor" min="0" step="0.01" required>
+                    </label>
+                    <label>Data
+                        <input type="date" id="lancData" required>
+                    </label>
+                </div>
+                <div class="form__acoes">
+                    <button type="submit" class="btn">Adicionar</button>
+                    <button type="button" class="btn btn--fantasma" id="btnFolha">Lançar folha do mês</button>
+                </div>
+            </form>
+
+            <div class="bloco">
+                <div class="bloco__topo">
+                    <h2>Lançamentos</h2>
+                    <div class="filtros">
+                        <select id="filtroTipo">
+                            <option value="todos">Todos</option>
+                            <option value="receita">Receitas</option>
+                            <option value="despesa">Despesas</option>
+                        </select>
+                        <input type="month" id="filtroMes">
+                    </div>
+                </div>
+                <p class="totais" id="totaisFiltro"></p>
+                <div class="tabela-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Descrição</th>
+                                <th>Categoria</th>
+                                <th>Valor</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaLancamentos"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

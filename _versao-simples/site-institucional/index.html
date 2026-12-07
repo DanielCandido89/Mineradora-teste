@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serra Alta Mineração</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ===== CABEÇALHO ===== -->
+    <header class="topo">
+        <div class="container topo__conteudo">
+            <a href="#inicio" class="logo">
+                <span class="logo__icone">▲</span> Serra Alta <small>Mineração</small>
+            </a>
+
+            <button class="menu-btn" id="menuBtn" aria-label="Abrir menu">☰</button>
+
+            <nav class="menu" id="menu">
+                <a href="#sobre">Sobre</a>
+                <a href="#operacoes">Operações</a>
+                <a href="#sustentabilidade">Sustentabilidade</a>
+                <a href="#contato">Contato</a>
+                <a href="../painel-gestao/index.html" class="menu__restrito">Área restrita</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ===== HERO ===== -->
+    <section class="hero" id="inicio">
+        <div class="container">
+            <p class="hero__tag">Desde 1998 extraindo valor com responsabilidade</p>
+            <h1>Do subsolo para<br>o desenvolvimento.</h1>
+            <p class="hero__texto">
+                Somos uma mineradora brasileira focada em minério de ferro, cobre e ouro,
+                com operações modernas, seguras e comprometidas com as comunidades ao redor.
+            </p>
+            <div class="hero__botoes">
+                <a href="#operacoes" class="btn btn--primario">Conheça nossas operações</a>
+                <a href="#contato" class="btn btn--secundario">Fale conosco</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== NÚMEROS ===== -->
+    <section class="numeros">
+        <div class="container numeros__grid">
+            <div class="numero">
+                <strong data-alvo="26">0</strong>
+                <span>anos de história</span>
+            </div>
+            <div class="numero">
+                <strong data-alvo="1450">0</strong>
+                <span>colaboradores</span>
+            </div>
+            <div class="numero">
+                <strong data-alvo="12">0</strong>
+                <span>milhões de toneladas/ano</span>
+            </div>
+            <div class="numero">
+                <strong data-alvo="4">0</strong>
+                <span>unidades operacionais</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== SOBRE ===== -->
+    <section class="secao" id="sobre">
+        <div class="container sobre">
+            <div>
+                <p class="secao__tag">Quem somos</p>
+                <h2>Uma empresa construída sobre rocha firme</h2>
+            </div>
+            <div>
+                <p>
+                    A Serra Alta Mineração nasceu no interior de Minas Gerais e hoje opera
+                    quatro unidades entre MG e PA. Nosso trabalho vai da pesquisa geológica
+                    ao beneficiamento do minério, sempre com tecnologia de ponta e foco total
+                    em segurança.
+                </p>
+                <ul class="valores">
+                    <li><strong>Missão:</strong> transformar recursos minerais em prosperidade compartilhada.</li>
+                    <li><strong>Visão:</strong> ser referência nacional em mineração responsável até 2030.</li>
+                    <li><strong>Valores:</strong> segurança em primeiro lugar, ética, respeito às pessoas e ao meio ambiente.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== OPERAÇÕES ===== -->
+    <section class="secao secao--escura" id="operacoes">
+        <div class="container">
+            <p class="secao__tag">O que fazemos</p>
+            <h2>Nossas operações</h2>
+
+            <div class="cards">
+                <article class="card">
+                    <span class="card__simbolo">Fe</span>
+                    <h3>Minério de Ferro</h3>
+                    <p>Nossa principal linha. Extração a céu aberto e beneficiamento para o mercado siderúrgico.</p>
+                </article>
+                <article class="card">
+                    <span class="card__simbolo">Cu</span>
+                    <h3>Cobre</h3>
+                    <p>Concentrado de cobre destinado a indústrias de energia, construção e eletrônicos.</p>
+                </article>
+                <article class="card">
+                    <span class="card__simbolo">Au</span>
+                    <h3>Ouro</h3>
+                    <p>Mina subterrânea com processos rastreáveis e certificação de origem.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== SUSTENTABILIDADE ===== -->
+    <section class="secao" id="sustentabilidade">
+        <div class="container">
+            <p class="secao__tag">Compromisso</p>
+            <h2>Sustentabilidade na prática</h2>
+
+            <div class="lista-sust">
+                <div>
+                    <h3>♻ 85% da água reutilizada</h3>
+                    <p>Circuito fechado de água nas plantas de beneficiamento.</p>
+                </div>
+                <div>
+                    <h3>🌱 2 milhões de mudas</h3>
+                    <p>Plantadas em áreas de recuperação ambiental desde 2010.</p>
+                </div>
+                <div>
+                    <h3>🦺 Zero acidentes graves</h3>
+                    <p>Há 1.200 dias consecutivos em todas as unidades.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== CONTATO ===== -->
+    <section class="secao secao--escura" id="contato">
+        <div class="container contato">
+            <div>
+                <p class="secao__tag">Contato</p>
+                <h2>Vamos conversar?</h2>
+                <p>Investidores, fornecedores, imprensa ou candidatos: envie sua mensagem que retornamos em até 2 dias úteis.</p>
+                <p class="contato__info">📍 Rod. MG-050, km 120 — Itaúna/MG<br>📞 (31) 0000-0000</p>
+            </div>
+
+            <form class="form" id="formContato" novalidate>
+                <label>Nome
+                    <input type="text" id="nome" placeholder="Seu nome">
+                </label>
+                <label>E-mail
+                    <input type="email" id="email" placeholder="voce@email.com">
+                </label>
+                <label>Assunto
+                    <select id="assunto">
+                        <option value="">Selecione...</option>
+                        <option>Investimentos</option>
+                        <option>Fornecedores</option>
+                        <option>Trabalhe conosco</option>
+                        <option>Imprensa</option>
+                    </select>
+                </label>
+                <label>Mensagem
+                    <textarea id="mensagem" rows="4" placeholder="Escreva sua mensagem"></textarea>
+                </label>
+                <p class="form__aviso" id="formAviso"></p>
+                <button type="submit" class="btn btn--primario">Enviar mensagem</button>
+            </form>
+        </div>
+    </section>
+
+    <footer class="rodape">
+        <div class="container">
+            <p>© <span id="ano"></span> Serra Alta Mineração — empresa fictícia criada para estudo.</p>
+        </div>
+    </footer>
+
+    <script src="js/script.js"></script>
+</body>
+</html>

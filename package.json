@@ -1,0 +1,23 @@
+{
+  "name": "serra-alta-mineracao",
+  "private": true,
+  "description": "Projeto de estudo: mineradora fictícia Serra Alta — API, painel de gestão e site institucional",
+  "workspaces": [
+    "shared",
+    "backend",
+    "painel-gestao",
+    "site-institucional"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,painel,site -c yellow,cyan,magenta \"npm run dev -w backend\" \"npm run dev -w painel-gestao\" \"npm run dev -w site-institucional\"",
+    "dev:api": "npm run dev -w backend",
+    "dev:painel": "npm run dev -w painel-gestao",
+    "dev:site": "npm run dev -w site-institucional",
+    "seed": "npm run seed -w backend",
+    "test": "npm test -w backend",
+    "build": "npm run build -w painel-gestao && npm run build -w site-institucional"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

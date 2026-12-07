@@ -1,0 +1,465 @@
+:root {
+    --fundo: #f3f1ed;
+    --branco: #ffffff;
+    --lateral: #1c1a17;
+    --ocre: #d98a2b;
+    --texto: #26241f;
+    --cinza: #7d776c;
+    --borda: #e4dfd6;
+    --verde: #2f8f5b;
+    --vermelho: #c4483b;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: var(--fundo);
+    color: var(--texto);
+    display: flex;
+    min-height: 100vh;
+}
+
+h1, h2, .logo {
+    font-family: 'Archivo', sans-serif;
+}
+
+/* ===== MENU LATERAL ===== */
+.lateral {
+    width: 230px;
+    background: var(--lateral);
+    color: #e9e3d8;
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    flex-shrink: 0;
+}
+
+.logo {
+    font-weight: 800;
+    font-size: 1.15rem;
+    margin-bottom: 36px;
+    padding: 0 8px;
+}
+
+.logo small {
+    color: var(--ocre);
+    font-weight: 600;
+}
+
+.abas {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.aba {
+    background: none;
+    border: none;
+    color: inherit;
+    text-align: left;
+    padding: 12px;
+    border-radius: 6px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.aba:hover {
+    background: #2a2723;
+}
+
+.aba.ativa {
+    background: var(--ocre);
+    color: var(--lateral);
+    font-weight: 600;
+}
+
+.lateral__rodape {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.85rem;
+    padding: 0 8px;
+}
+
+.lateral__rodape a {
+    color: var(--ocre);
+    text-decoration: none;
+}
+
+.link-btn {
+    background: none;
+    border: none;
+    color: #8a8378;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+}
+
+/* ===== CONTEÚDO ===== */
+.conteudo {
+    flex: 1;
+    padding: 32px;
+    min-width: 0;
+}
+
+.painel {
+    display: none;
+}
+
+.painel.ativo {
+    display: block;
+}
+
+h1 {
+    font-size: 1.8rem;
+    margin-bottom: 24px;
+}
+
+h2 {
+    font-size: 1.05rem;
+    margin-bottom: 16px;
+}
+
+.bloco {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 22px;
+    margin-bottom: 24px;
+}
+
+.bloco__topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.bloco__topo h2 {
+    margin-bottom: 0;
+}
+
+.grade-2 {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 24px;
+}
+
+/* ===== KPIs ===== */
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.kpi {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 18px;
+}
+
+.kpi span {
+    font-size: 0.85rem;
+    color: var(--cinza);
+}
+
+.kpi strong {
+    display: block;
+    font-family: 'Archivo', sans-serif;
+    font-size: 1.45rem;
+    margin-top: 4px;
+}
+
+.kpi--destaque {
+    background: var(--lateral);
+    color: #fff;
+    border-color: var(--lateral);
+}
+
+.kpi--destaque span {
+    color: #b5ad9f;
+}
+
+.positivo { color: var(--verde); }
+.negativo { color: var(--vermelho); }
+.kpi--destaque .positivo { color: #7fdca4; }
+.kpi--destaque .negativo { color: #ff9184; }
+
+/* ===== GRÁFICO DE BARRAS (feito só com CSS) ===== */
+.legenda {
+    display: flex;
+    gap: 16px;
+    font-size: 0.85rem;
+    color: var(--cinza);
+    margin-bottom: 12px;
+}
+
+.legenda i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 4px;
+}
+
+.cor-receita { background: var(--verde); }
+.cor-despesa { background: var(--ocre); }
+
+.grafico {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 220px;
+    border-bottom: 1px solid var(--borda);
+}
+
+.grafico__mes {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+}
+
+.grafico__barras {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+}
+
+.barra {
+    width: 40%;
+    max-width: 26px;
+    border-radius: 3px 3px 0 0;
+    min-height: 2px;
+    transition: height 0.4s;
+}
+
+.barra--receita { background: var(--verde); }
+.barra--despesa { background: var(--ocre); }
+
+.grafico__rotulo {
+    font-size: 0.75rem;
+    color: var(--cinza);
+    padding-top: 6px;
+    text-transform: capitalize;
+}
+
+/* ===== CATEGORIAS ===== */
+.categorias {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.categorias__linha {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+}
+
+.categorias__trilho {
+    height: 8px;
+    background: var(--fundo);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.categorias__preenchido {
+    height: 100%;
+    background: var(--ocre);
+}
+
+/* ===== FORMULÁRIOS ===== */
+.form__grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+}
+
+label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--cinza);
+}
+
+input,
+select {
+    padding: 10px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    font: inherit;
+    color: var(--texto);
+    background: #fff;
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid var(--ocre);
+    border-color: transparent;
+}
+
+.form__acoes {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.btn {
+    background: var(--lateral);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 20px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #3a362f;
+}
+
+.btn--fantasma {
+    background: none;
+    color: var(--texto);
+    border: 1px solid var(--borda);
+}
+
+.btn--fantasma:hover {
+    background: var(--fundo);
+}
+
+.filtros {
+    display: flex;
+    gap: 8px;
+}
+
+#buscaFunc {
+    min-width: 260px;
+}
+
+.totais {
+    font-size: 0.9rem;
+    color: var(--cinza);
+    margin-bottom: 12px;
+}
+
+/* ===== TABELAS ===== */
+.tabela-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+th {
+    text-align: left;
+    color: var(--cinza);
+    font-weight: 500;
+    padding: 10px;
+    border-bottom: 1px solid var(--borda);
+}
+
+td {
+    padding: 12px 10px;
+    border-bottom: 1px solid var(--borda);
+}
+
+tr:hover td {
+    background: #faf8f5;
+}
+
+.acoes {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.acoes button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 6px;
+    font-size: 0.85rem;
+    color: var(--cinza);
+}
+
+.acoes button:hover {
+    color: var(--texto);
+}
+
+.acoes .excluir:hover {
+    color: var(--vermelho);
+}
+
+.vazio {
+    text-align: center;
+    color: var(--cinza);
+    padding: 30px;
+}
+
+/* ===== RESPONSIVO ===== */
+@media (max-width: 900px) {
+    body {
+        flex-direction: column;
+    }
+
+    .lateral {
+        width: 100%;
+        height: auto;
+        position: static;
+        padding: 16px;
+    }
+
+    .logo {
+        margin-bottom: 16px;
+    }
+
+    .abas {
+        flex-direction: row;
+        overflow-x: auto;
+    }
+
+    .lateral__rodape {
+        flex-direction: row;
+        justify-content: space-between;
+        margin-top: 16px;
+    }
+
+    .conteudo {
+        padding: 20px 16px;
+    }
+
+    .grade-2 {
+        grid-template-columns: 1fr;
+    }
+
+    #buscaFunc {
+        min-width: 0;
+        width: 100%;
+    }
+}
