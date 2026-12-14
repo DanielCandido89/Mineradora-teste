@@ -1,5 +1,8 @@
 // Cliente HTTP da API: coloca o token, trata erros e expiração de sessão.
 
+// Endereço da API. Na Vercel, VITE_API_URL aponta para o Railway; no computador, '/api' passa pelo proxy do Vite.
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
+
 const CHAVE_TOKEN = 'serraAlta.token'
 
 export const tokenStorage = {
@@ -20,7 +23,7 @@ async function requisicao(caminho, { method = 'GET', body } = {}) {
   const token = tokenStorage.get()
   let res
   try {
-    res = await fetch(`/api${caminho}`, {
+    res = await fetch(`${API_URL}${caminho}`, {
       method,
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),

@@ -6,6 +6,9 @@ export class ApiError extends Error {
   }
 }
 
+// Endereço da API. Na Vercel, VITE_API_URL aponta para o Railway; no computador, '/api' passa pelo proxy do Vite.
+const API_URL = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
+
 // Token da conta do site (área do candidato). Não tem relação com o login do painel.
 const CHAVE_TOKEN = 'serraAlta.conta'
 export const tokenConta = {
@@ -19,7 +22,7 @@ async function requisitar(caminho, { method = 'GET', body, signal, headers = {} 
   const arquivo = body instanceof Blob // currículo: vai "cru", sem virar JSON
   let res
   try {
-    res = await fetch(`/api/public${caminho}`, {
+    res = await fetch(`${API_URL}/public${caminho}`, {
       method,
       signal,
       headers: {

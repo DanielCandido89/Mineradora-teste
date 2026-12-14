@@ -164,6 +164,70 @@ O `PORT` o Railway define sozinho. `CORS_ORIGINS`, `SITE_URL` e `PAINEL_URL` ent
 
 ---
 
+## Etapa 5: o site e o painel no ar, na Vercel
+
+### O que foi preparado no código
+
+| Arquivo | Para quê |
+|---|---|
+| `site-institucional/src/lib/api.js` e `painel-gestao/src/lib/api.js` | Leem o endereço da API de `VITE_API_URL`. Sem ela (no computador), continuam usando `/api` pelo proxy do Vite |
+| `site-institucional/vercel.json` e `painel-gestao/vercel.json` | Fazem a Vercel entregar o `index.html` em qualquer endereço. Sem isso, abrir `/carreiras` direto ou apertar F5 dá erro 404 |
+
+São **dois projetos** na Vercel, ligados ao **mesmo repositório** do GitHub. Cada um usa uma pasta diferente.
+
+### 1. Criar o projeto do site
+
+1. Entre em vercel.com com a conta do GitHub e clique em **Add New… → Project**.
+2. Escolha o repositório **Mineradora-teste** e clique em **Import**.
+3. Em **Root Directory**, clique em **Edit** e escolha `site-institucional`.
+4. **Framework Preset** deve aparecer como **Vite** (se não aparecer, escolha à mão).
+5. Abra **Environment Variables** e adicione:
+
+   | Nome | Valor |
+   |---|---|
+   | `VITE_API_URL` | `https://mineradora-teste-production.up.railway.app/api` |
+
+6. Clique em **Deploy** e anote o endereço que aparecer (algo como `https://mineradora-teste-xxxx.vercel.app`).
+
+### 2. Criar o projeto do painel
+
+Repita o passo 1, com duas diferenças:
+
+- **Root Directory:** `painel-gestao`
+- **Environment Variables:** a mesma `VITE_API_URL`, e mais `VITE_SITE_URL` com o endereço do site (passo 1.6).
+
+Anote o endereço do painel.
+
+### 3. Ligar o site ao painel
+
+No projeto do **site** na Vercel: **Settings → Environment Variables**, adicione `VITE_PAINEL_URL` com o endereço do painel. Depois vá em **Deployments**, clique nos três pontinhos do último deploy e em **Redeploy**.
+
+Variáveis com `VITE_` são gravadas no site **na hora do build**. Mudou uma delas? Precisa de **Redeploy**.
+
+### 4. Avisar a API (no Railway)
+
+No serviço **Mineradora-teste** do Railway, aba **Variables** (com o tradutor desligado), adicione:
+
+| Variável | Valor | Por quê |
+|---|---|---|
+| `CORS_ORIGINS` | `https://ENDERECO-DO-SITE,https://ENDERECO-DO-PAINEL` | Só esses dois sites podem chamar a API pelo navegador. Separe com vírgula, **sem espaço** e **sem `/` no final** |
+| `SITE_URL` | endereço do site | Monta o link do e-mail "esqueci minha senha" da área do candidato |
+| `PAINEL_URL` | endereço do painel | Monta o link do e-mail "esqueci minha senha" do painel |
+
+O Railway reinicia a API sozinho depois de salvar.
+
+### 5. Trocar as senhas de demonstração
+
+A senha `serra123` está no README, que é público. Antes de mostrar o site a alguém, entre no painel publicado com cada usuário e troque a senha (ou peça ajuda ao Claude para trocar direto no banco).
+
+### Como conferir
+
+1. Abra o endereço do site: a página inicial e as vagas carregam.
+2. Abra o painel e faça login. O painel mostra os dados que estão no Railway.
+3. Se aparecer "Não foi possível conectar" ou "Servidor fora do ar": aperte **F12 → Console**. Uma mensagem com **CORS** quer dizer que o `CORS_ORIGINS` no Railway está diferente do endereço da Vercel (confira `https`, vírgula e a barra no final).
+
+---
+
 ## Quando voltar
 
 Abra este arquivo e diga ao Claude **em que passo travou** e **qual mensagem apareceu**. Um print ajuda muito.
