@@ -8,8 +8,12 @@
     "painel-gestao",
     "site-institucional"
   ],
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "dev": "concurrently -k -n api,painel,site -c yellow,cyan,magenta \"npm run dev -w backend\" \"npm run dev -w painel-gestao\" \"npm run dev -w site-institucional\"",
+    "start": "npm start -w backend",
+    "dev":"concurrently -k -n api,painel,site -c yellow,cyan,magenta \"npm run dev -w backend\" \"npm run dev -w painel-gestao\" \"npm run dev -w site-institucional\"",
     "dev:api": "npm run dev -w backend",
     "dev:painel": "npm run dev -w painel-gestao",
     "dev:site": "npm run dev -w site-institucional",

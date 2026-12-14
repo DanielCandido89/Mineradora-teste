@@ -135,6 +135,33 @@ Copie o token e cole em **jwt.io**. Você vai ver o que tem dentro: o id, o nome
 
 ---
 
+## Etapa 4: a API no ar, no Railway
+
+### O que foi preparado no código
+
+| Arquivo | Para quê |
+|---|---|
+| `railway.json` | Diz ao Railway como ligar a API (`npm start`) e onde conferir se ela está viva (`/api/health`) |
+| `package.json` (raiz) | Comando `start` (liga só a API) e a versão mínima do Node (22.13) |
+| `backend/src/app.js` | `trust proxy`: no Railway, o limite de tentativas de login passa a contar cada pessoa pelo IP verdadeiro |
+| `backend/src/config/env.js` | No Railway, a API **não liga** sem `JWT_SECRET`. O segredo padrão está no GitHub e permitiria fabricar tokens |
+
+### Variáveis do serviço da API no Railway
+
+| Variável | Valor | Por quê |
+|---|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Referência ao banco pela **rede interna** do Railway (mais rápida, não passa pela internet) |
+| `JWT_SECRET` | uma frase longa e aleatória | Assina os tokens de login. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+
+O `PORT` o Railway define sozinho. `CORS_ORIGINS`, `SITE_URL` e `PAINEL_URL` entram na Etapa 5, quando o site e o painel tiverem endereço na Vercel.
+
+### Como conferir
+
+1. No navegador: `https://SEU-ENDERECO.up.railway.app/api/health` deve mostrar `{"status":"ok", ...}`.
+2. No Insomnia: troque o ambiente para **Produção (Railway)**, coloque o endereço no `base_url` e repita as requisições da Etapa 1.
+
+---
+
 ## Quando voltar
 
 Abra este arquivo e diga ao Claude **em que passo travou** e **qual mensagem apareceu**. Um print ajuda muito.

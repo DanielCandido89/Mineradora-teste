@@ -7,7 +7,17 @@ const raizBackend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 // Sem DATABASE_URL, a API usa o PGlite (PostgreSQL embutido) guardado nesta pasta
 const pgliteDir = process.env.PGLITE_DIR || 'data/pglite'
 
+// O Railway sempre define RAILWAY_ENVIRONMENT_NAME: é assim que a API sabe que está "no ar"
+const emProducao = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME) || process.env.NODE_ENV === 'production'
+
+// No ar, o segredo do JWT TEM que vir do Railway. O valor padrão abaixo está no GitHub:
+// com ele, qualquer pessoa conseguiria fabricar um token de administrador.
+if (emProducao && !process.env.JWT_SECRET) {
+  throw new Error('Configure a variável JWT_SECRET no Railway antes de colocar a API no ar.')
+}
+
 export const env = {
+  emProducao,
   port: Number(process.env.PORT ?? 3333),
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-apenas-para-estudo',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '8h',

@@ -8,6 +8,11 @@ import routes from './routes.js'
 
 export const app = express()
 
+// No Railway, os pedidos chegam por um proxy. "trust proxy" faz o Express ler o IP verdadeiro
+// de quem pediu (cabeçalho X-Forwarded-For). Sem isso, o limite de tentativas de login
+// contaria todo mundo como uma pessoa só.
+if (env.emProducao) app.set('trust proxy', 1)
+
 app.use(helmet()) // cabeçalhos de segurança
 app.use(cors({ origin: env.corsOrigins }))
 app.use(express.json({ limit: '100kb' }))
