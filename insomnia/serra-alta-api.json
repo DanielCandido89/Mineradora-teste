@@ -30,7 +30,7 @@
       "color": "#c62828",
       "metaSortKey": 2,
       "data": {
-        "base_url": "https://TROCAR-PELO-ENDERECO-DO-RAILWAY.up.railway.app/api",
+        "base_url": "https://mineradora-teste-production.up.railway.app/api",
         "token": "",
         "token_conta": ""
       }

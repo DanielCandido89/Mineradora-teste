@@ -30,7 +30,7 @@ Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
 - [x] **Etapa 1b:** primeiro commit bem feito no GitHub Desktop
 - [x] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
 - [x] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código). A API roda no computador usando o banco do Railway, e os 72 funcionários aparecem no DBeaver.
-- [ ] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção"
+- [x] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção". A API está em https://mineradora-teste-production.up.railway.app/api, e o health, o login e o dashboard deram 200.
 - [ ] **Etapa 5:** deploy do site e do painel na Vercel
 - [ ] **Etapa 6:** teste ponta a ponta: cadastro no site → aparece no painel → aparece no DBeaver
 
@@ -152,6 +152,8 @@ Copie o token e cole em **jwt.io**. Você vai ver o que tem dentro: o id, o nome
 |---|---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | Referência ao banco pela **rede interna** do Railway (mais rápida, não passa pela internet) |
 | `JWT_SECRET` | uma frase longa e aleatória | Assina os tokens de login. Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+
+Dica: em vez de digitar a referência, use o link **"Trying to connect a database? Add Variable"** na aba Variables e escolha **DATABASE_URL** (não a `DATABASE_PUBLIC_URL`). Digitada errada, a referência não vira um endereço e a API cai com `ENOTFOUND base`. Também desligue o tradutor do navegador no Railway: ele traduz até o nome das variáveis na tela.
 
 O `PORT` o Railway define sozinho. `CORS_ORIGINS`, `SITE_URL` e `PAINEL_URL` entram na Etapa 5, quando o site e o painel tiverem endereço na Vercel.
 
