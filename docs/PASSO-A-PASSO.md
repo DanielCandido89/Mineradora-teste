@@ -31,7 +31,7 @@ Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
 - [x] **Etapa 2:** criar o banco PostgreSQL no Railway e conectar o DBeaver
 - [x] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código). A API roda no computador usando o banco do Railway, e os 72 funcionários aparecem no DBeaver.
 - [x] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção". A API está em https://mineradora-teste-production.up.railway.app/api, e o health, o login e o dashboard deram 200.
-- [ ] **Etapa 5:** deploy do site e do painel na Vercel
+- [x] **Etapa 5:** deploy do site e do painel na Vercel (site: https://serra-alta-site.vercel.app · painel: https://serra-alta-painel.vercel.app)
 - [ ] **Etapa 6:** teste ponta a ponta: cadastro no site → aparece no painel → aparece no DBeaver
 
 ---
@@ -218,7 +218,15 @@ O Railway reinicia a API sozinho depois de salvar.
 
 ### 5. Trocar as senhas de demonstração
 
-A senha `serra123` está no README, que é público. Antes de mostrar o site a alguém, entre no painel publicado com cada usuário e troque a senha (ou peça ajuda ao Claude para trocar direto no banco).
+A senha `serra123` está no README, que é público. Com `DATABASE_URL` do Railway no `backend/.env`, rode na pasta do projeto:
+
+```
+npm run trocar-senhas
+```
+
+Ele troca a senha de cada usuário do painel e de cada conta do site que ainda usa `serra123` por uma senha aleatória, e mostra as novas **uma vez só**. Guarde-as num lugar seguro (não no GitHub). Rodar de novo não muda nada.
+
+**Cuidado:** `npm run seed` com `DATABASE_URL` do Railway recria tudo com `serra123`. Se fizer isso, rode `npm run trocar-senhas` de novo.
 
 ### Como conferir
 

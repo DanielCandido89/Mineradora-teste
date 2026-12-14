@@ -19,6 +19,7 @@
     "dev:site": "npm run dev -w site-institucional",
     "seed": "npm run seed -w backend",
     "test": "npm test -w backend",
+    "trocar-senhas": "npm run trocar-senhas -w backend",
     "build": "npm run build -w painel-gestao && npm run build -w site-institucional"
   },
   "devDependencies": {
