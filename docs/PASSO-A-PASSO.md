@@ -32,7 +32,7 @@ Neste projeto, "API" e "backend" são a mesma coisa: a pasta `backend/`.
 - [x] **Etapa 3:** adaptar a API de SQLite para PostgreSQL (o Claude faz o código). A API roda no computador usando o banco do Railway, e os 72 funcionários aparecem no DBeaver.
 - [x] **Etapa 4:** deploy da API no Railway e teste pelo Insomnia, no ambiente "Produção". A API está em https://mineradora-teste-production.up.railway.app/api, e o health, o login e o dashboard deram 200.
 - [x] **Etapa 5:** deploy do site e do painel na Vercel (site: https://serra-alta-site.vercel.app · painel: https://serra-alta-painel.vercel.app)
-- [ ] **Etapa 6:** teste ponta a ponta: cadastro no site → aparece no painel → aparece no DBeaver
+- [x] **Etapa 6:** teste ponta a ponta: cadastro no site → aparece no painel → aparece no DBeaver (mensagem de contato e candidatura testadas em 2026-12-14)
 
 ---
 
