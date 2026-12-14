@@ -22,15 +22,15 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(413).json({ erro: 'Arquivo grande demais. O limite é 5 MB.' })
   }
 
-  // Erros de restrição do SQLite (registro duplicado, chave estrangeira...)
+  // Erros de restrição do PostgreSQL, identificados pelo código (SQLSTATE) do erro
   const msg = String(err.message ?? '')
-  if (msg.includes('UNIQUE constraint failed')) {
+  if (err.code === '23505') { // unique_violation
     return res.status(409).json({ erro: 'Já existe um registro com esse valor único', detalhes: msg })
   }
-  if (msg.includes('FOREIGN KEY constraint failed')) {
+  if (err.code === '23503') { // foreign_key_violation
     return res.status(409).json({ erro: 'Registro relacionado não existe ou ainda está em uso' })
   }
-  if (msg.includes('CHECK constraint failed')) {
+  if (err.code === '23514') { // check_violation
     return res.status(400).json({ erro: 'Valor fora do permitido', detalhes: msg })
   }
 

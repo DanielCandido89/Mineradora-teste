@@ -19,14 +19,14 @@ const limitar = (limit, minutos) =>
     message: { erro: 'Muitas tentativas seguidas. Aguarde alguns minutos.' },
   })
 
-router.post('/', limitar(5, 60), contaOpcional, validate({ body: novaDenunciaSchema }), (req, res) => {
+router.post('/', limitar(5, 60), contaOpcional, validate({ body: novaDenunciaSchema }), async (req, res) => {
   const dados = req.valid.body
-  if (dados.unidade_id && !db.prepare('SELECT 1 FROM unidades WHERE id = ?').get(dados.unidade_id)) {
+  if (dados.unidade_id && !(await db.get('SELECT 1 FROM unidades WHERE id = ?', dados.unidade_id))) {
     throw new HttpError(400, 'Unidade inválida')
   }
   // Com login e identificada: liga a denúncia à conta (aparece no histórico da pessoa).
   // Anônima NUNCA é ligada à conta, mesmo com login, para não quebrar o anonimato.
-  const protocolo = registrarDenuncia(dados, dados.anonimo ? null : (req.contaId ?? null))
+  const protocolo = await registrarDenuncia(dados, dados.anonimo ? null : (req.contaId ?? null))
   res.status(201).json({
     protocolo,
     mensagem: 'Denúncia registrada. Guarde o protocolo: é com ele que você acompanha o andamento.',
@@ -34,10 +34,11 @@ router.post('/', limitar(5, 60), contaOpcional, validate({ body: novaDenunciaSch
 })
 
 // Consulta pelo protocolo: devolve só o andamento, nunca o conteúdo ou dados pessoais
-router.get('/:protocolo', limitar(30, 15), validate({ params: protocoloParams }), (req, res) => {
-  const d = db
-    .prepare('SELECT protocolo, categoria, status, resposta, criado_em, atualizado_em FROM denuncias WHERE protocolo = ?')
-    .get(req.valid.params.protocolo)
+router.get('/:protocolo', limitar(30, 15), validate({ params: protocoloParams }), async (req, res) => {
+  const d = await db.get(
+    'SELECT protocolo, categoria, status, resposta, criado_em, atualizado_em FROM denuncias WHERE protocolo = ?',
+    req.valid.params.protocolo,
+  )
   if (!d) throw new HttpError(404, 'Protocolo não encontrado. Confira se digitou corretamente.')
   res.json(d)
 })

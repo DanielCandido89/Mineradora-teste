@@ -11,20 +11,18 @@ const router = Router()
 const SELECT = `SELECT c.*, v.titulo AS vaga_titulo
   FROM contatos c LEFT JOIN vagas v ON v.id = c.vaga_id`
 
-router.get('/', (_req, res) => {
-  res.json(db.prepare(`${SELECT} ORDER BY c.criado_em DESC`).all())
+router.get('/', async (_req, res) => {
+  res.json(await db.all(`${SELECT} ORDER BY c.criado_em DESC`))
 })
 
-router.patch('/:id/lido', validate({ params: idParams, body: z.object({ lido: z.boolean() }) }), (req, res) => {
-  const { changes } = db
-    .prepare('UPDATE contatos SET lido = ? WHERE id = ?')
-    .run(req.valid.body.lido ? 1 : 0, req.valid.params.id)
+router.patch('/:id/lido', validate({ params: idParams, body: z.object({ lido: z.boolean() }) }), async (req, res) => {
+  const { changes } = await db.run('UPDATE contatos SET lido = ? WHERE id = ?', req.valid.body.lido ? 1 : 0, req.valid.params.id)
   if (!changes) throw notFoundError('Mensagem')
-  res.json(db.prepare(`${SELECT} WHERE c.id = ?`).get(req.valid.params.id))
+  res.json(await db.get(`${SELECT} WHERE c.id = ?`, req.valid.params.id))
 })
 
-router.delete('/:id', validate({ params: idParams }), (req, res) => {
-  const { changes } = db.prepare('DELETE FROM contatos WHERE id = ?').run(req.valid.params.id)
+router.delete('/:id', validate({ params: idParams }), async (req, res) => {
+  const { changes } = await db.run('DELETE FROM contatos WHERE id = ?', req.valid.params.id)
   if (!changes) throw notFoundError('Mensagem')
   res.status(204).end()
 })

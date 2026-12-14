@@ -27,9 +27,9 @@ const limitarLogin = rateLimit({
 
 const publico = (u) => ({ id: u.id, nome: u.nome, email: u.email, papel: u.papel })
 
-router.post('/login', limitarLogin, validate({ body: loginSchema }), (req, res) => {
+router.post('/login', limitarLogin, validate({ body: loginSchema }), async (req, res) => {
   const { email, senha } = req.valid.body
-  const usuario = db.prepare('SELECT * FROM usuarios WHERE email = ?').get(email)
+  const usuario = await db.get('SELECT * FROM usuarios WHERE email = ?', email)
 
   // Mesma mensagem para e-mail ou senha errados: não revela quais e-mails existem
   if (!usuario || !bcrypt.compareSync(senha, usuario.senha_hash)) {
@@ -45,8 +45,8 @@ router.post('/login', limitarLogin, validate({ body: loginSchema }), (req, res) 
 // "Esqueceu a senha?" do painel: POST /api/auth/esqueci-senha e /api/auth/redefinir-senha
 router.use(rotasDeRedefinicao('usuario'))
 
-router.get('/me', authenticate, (req, res) => {
-  const usuario = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(req.user.sub)
+router.get('/me', authenticate, async (req, res) => {
+  const usuario = await db.get('SELECT * FROM usuarios WHERE id = ?', req.user.sub)
   if (!usuario) throw new HttpError(401, 'Usuário não existe mais')
   res.json(publico(usuario))
 })

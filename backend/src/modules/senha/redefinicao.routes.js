@@ -54,18 +54,19 @@ export function rotasDeRedefinicao(tipo) {
     '/esqueci-senha',
     limitar(5, 'Muitos pedidos de troca de senha. Aguarde alguns minutos.'),
     validate({ body: esqueciSchema }),
-    (req, res) => {
-      const dono = db.prepare(`SELECT id, nome, email FROM ${tabela} WHERE email = ?`).get(req.valid.body.email)
+    async (req, res) => {
+      const dono = await db.get(`SELECT id, nome, email FROM ${tabela} WHERE email = ?`, req.valid.body.email)
 
       if (dono) {
         const token = randomBytes(32).toString('base64url')
         const expira = new Date(Date.now() + VALIDADE_MINUTOS * 60 * 1000).toISOString()
 
-        transaction(() => {
+        await transaction(async () => {
           // Limpa pedidos vencidos de todo mundo e os pedidos anteriores desta pessoa
-          db.prepare('DELETE FROM redefinicoes_senha WHERE expira_em < ?').run(agora())
-          db.prepare('DELETE FROM redefinicoes_senha WHERE tipo = ? AND dono_id = ?').run(tipo, dono.id)
-          db.prepare('INSERT INTO redefinicoes_senha (tipo, dono_id, token_hash, expira_em) VALUES (?, ?, ?, ?)').run(
+          await db.run('DELETE FROM redefinicoes_senha WHERE expira_em < ?', agora())
+          await db.run('DELETE FROM redefinicoes_senha WHERE tipo = ? AND dono_id = ?', tipo, dono.id)
+          await db.run(
+            'INSERT INTO redefinicoes_senha (tipo, dono_id, token_hash, expira_em) VALUES (?, ?, ?, ?)',
             tipo, dono.id, hash(token), expira,
           )
         })
@@ -92,18 +93,22 @@ export function rotasDeRedefinicao(tipo) {
     '/redefinir-senha',
     limitar(10, 'Muitas tentativas. Aguarde alguns minutos.'),
     validate({ body: redefinirSchema }),
-    (req, res) => {
+    async (req, res) => {
       const { token, senha } = req.valid.body
       const novoHash = bcrypt.hashSync(senha, 10)
 
-      transaction(() => {
-        const pedido = db.prepare('SELECT * FROM redefinicoes_senha WHERE token_hash = ? AND tipo = ?').get(hash(token), tipo)
+      await transaction(async () => {
+        // FOR UPDATE: trava o pedido até o fim da transação. Se o mesmo link for usado duas vezes
+        // ao mesmo tempo, a segunda espera a primeira terminar e aí já encontra "usado_em" preenchido.
+        const pedido = await db.get(
+          'SELECT * FROM redefinicoes_senha WHERE token_hash = ? AND tipo = ? FOR UPDATE', hash(token), tipo,
+        )
         if (!pedido || pedido.usado_em || pedido.expira_em < agora()) throw new HttpError(400, LINK_INVALIDO)
 
-        const { changes } = db.prepare(`UPDATE ${tabela} SET senha_hash = ? WHERE id = ?`).run(novoHash, pedido.dono_id)
+        const { changes } = await db.run(`UPDATE ${tabela} SET senha_hash = ? WHERE id = ?`, novoHash, pedido.dono_id)
         if (!changes) throw new HttpError(400, LINK_INVALIDO) // a conta foi apagada depois do pedido
 
-        db.prepare('UPDATE redefinicoes_senha SET usado_em = ? WHERE id = ?').run(agora(), pedido.id)
+        await db.run('UPDATE redefinicoes_senha SET usado_em = ? WHERE id = ?', agora(), pedido.id)
       })
 
       res.json({ mensagem: 'Senha alterada. Você já pode entrar com a senha nova.' })

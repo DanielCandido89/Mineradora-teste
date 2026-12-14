@@ -6,20 +6,24 @@ Mineradora **fictícia** com três aplicações que conversam entre si:
 |---|---|---|
 | `site-institucional/` | Site público da empresa (apresentação, operações, segurança do trabalho, parceiros, vagas, contato, canal de denúncias) + **área do candidato** com login | http://localhost:5173 |
 | `painel-gestao/` | Painel interno com login: finanças, produção, frota, funcionários, vagas, candidaturas, mensagens, denúncias | http://localhost:5174 |
-| `backend/` | API REST + banco de dados SQLite usada pelos dois | http://localhost:3333/api |
+| `backend/` | API REST + banco de dados PostgreSQL usada pelos dois | http://localhost:3333/api |
 | `shared/` | Constantes usadas pelos três (setores, categorias, permissões...) | — |
 | `_versao-simples/` | Primeira versão em HTML/CSS/JS puro (guardada como referência) | — |
 
 ## Como rodar
 
-Pré-requisito: **Node.js 22.13 ou superior** (o SQLite já vem embutido no Node).
+Pré-requisito: **Node.js 22.13 ou superior**. Não precisa instalar banco de dados.
 
 ```bash
 npm install      # instala tudo (uma vez só)
 npm run dev      # sobe API + painel + site juntos
 ```
 
-Na primeira execução o banco é criado em `backend/data/mineradora.db` com 13 meses de dados de exemplo.
+O banco é **PostgreSQL**:
+
+- **Sem configurar nada**, a API usa o [PGlite](https://pglite.dev), um PostgreSQL que roda dentro do próprio Node.
+  Na primeira execução ele é criado em `backend/data/pglite/` com 13 meses de dados de exemplo.
+- **Com `DATABASE_URL` no `backend/.env`**, a API usa esse PostgreSQL (por exemplo, o do Railway).
 
 ### Contas do painel (senha de todas: `serra123`)
 
@@ -38,8 +42,8 @@ Qualquer pessoa também pode criar a própria conta em http://localhost:5173/ent
 ### Outros comandos
 
 ```bash
-npm run seed     # apaga o banco e recria os dados de exemplo
-npm test         # testes automatizados da API
+npm run seed     # apaga o banco e recria os dados de exemplo (cuidado se o DATABASE_URL estiver preenchido!)
+npm test         # testes automatizados da API (sempre num banco temporário, na memória)
 npm run build    # gera a versão de produção do painel e do site
 npm run dev:api  # sobe só a API (também: dev:painel, dev:site)
 ```
@@ -51,7 +55,7 @@ npm run dev:api  # sobe só a API (também: dev:painel, dev:site)
    (React)          ──POST /api/public/contato──┐    │
                     ─POST /api/public/denuncias─┤    │
                                                 ▼    ▼
-                                          backend (Express) ── SQLite
+                                          backend (Express) ── PostgreSQL
                                                 ▲
  painel-gestao ──login (JWT)── /api/... ────────┘
    (React)
@@ -70,7 +74,7 @@ npm run dev:api  # sobe só a API (também: dev:painel, dev:site)
 
 ## Tecnologias
 
-**Backend:** Node.js · Express 5 · SQLite nativo (`node:sqlite`) · JWT (login) · bcrypt (senhas) · Zod (validação) · Helmet + rate limit (segurança) · `node:test` + Supertest (testes)
+**Backend:** Node.js · Express 5 · PostgreSQL (`pg` no Railway, PGlite no computador e nos testes) · JWT (login) · bcrypt (senhas) · Zod (validação) · Helmet + rate limit (segurança) · `node:test` + Supertest (testes)
 
 **Frontends:** React 19 · Vite · Tailwind CSS 4 · React Router · TanStack Query (cache de dados, só no painel) · Recharts (gráficos) · Lucide (ícones)
 
@@ -114,5 +118,5 @@ site-institucional/src/
 
 ## Configuração
 
-Copie `backend/.env.example` para `backend/.env` para mudar a porta, o segredo do JWT ou o caminho do banco.
+Copie `backend/.env.example` para `backend/.env` para mudar a porta, o segredo do JWT ou o banco de dados.
 Em produção, **troque o `JWT_SECRET`**.

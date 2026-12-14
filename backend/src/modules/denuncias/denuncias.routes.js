@@ -12,32 +12,29 @@ const router = Router()
 const SELECT = `SELECT d.*, u.nome AS unidade_nome
   FROM denuncias d LEFT JOIN unidades u ON u.id = d.unidade_id`
 
-const buscar = (id) => {
-  const d = db.prepare(`${SELECT} WHERE d.id = ?`).get(id)
+const buscar = async (id) => {
+  const d = await db.get(`${SELECT} WHERE d.id = ?`, id)
   if (!d) throw notFoundError('Denúncia')
   return d
 }
 
-router.get('/', (_req, res) => {
+router.get('/', async (_req, res) => {
   res.json(
-    db
-      .prepare(
-        `${SELECT} ORDER BY CASE d.status WHEN 'recebida' THEN 0 WHEN 'em_analise' THEN 1 ELSE 2 END, d.criado_em DESC`,
-      )
-      .all(),
+    await db.all(
+      `${SELECT} ORDER BY CASE d.status WHEN 'recebida' THEN 0 WHEN 'em_analise' THEN 1 ELSE 2 END, d.criado_em DESC`,
+    ),
   )
 })
 
-router.patch('/:id', validate({ params: idParams, body: atualizarDenunciaSchema }), (req, res) => {
+router.patch('/:id', validate({ params: idParams, body: atualizarDenunciaSchema }), async (req, res) => {
   const { id } = req.valid.params
-  buscar(id)
+  await buscar(id)
   const { status, resposta = null } = req.valid.body
-  db.prepare(`UPDATE denuncias SET status = ?, resposta = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?`).run(
-    status,
-    resposta || null,
-    id,
+  await db.run(
+    'UPDATE denuncias SET status = ?, resposta = ?, atualizado_em = agora_local() WHERE id = ?',
+    status, resposta || null, id,
   )
-  res.json(buscar(id))
+  res.json(await buscar(id))
 })
 
 export default router

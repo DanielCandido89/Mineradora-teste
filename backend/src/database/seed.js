@@ -107,30 +107,47 @@ const CONTATOS = [
   ['Explosivos Serrano Ltda.', 'vendas@serrano.exemplo', 'Fornecedores', 'Gostaríamos de apresentar nossa nova linha de emulsões bombeáveis para desmonte.'],
 ]
 
+/**
+ * Insere muitas linhas com poucos comandos: "INSERT ... VALUES (...), (...), (...)".
+ * Com o banco na internet (Railway), mandar uma linha por vez levaria minutos.
+ */
+async function inserirVarios(tabela, colunas, linhas) {
+  const POR_VEZ = 500
+  for (let i = 0; i < linhas.length; i += POR_VEZ) {
+    const lote = linhas.slice(i, i + POR_VEZ)
+    const grupo = `(${colunas.map(() => '?').join(', ')})`
+    await db.run(
+      `INSERT INTO ${tabela} (${colunas.join(', ')}) VALUES ${lote.map(() => grupo).join(', ')}`,
+      ...lote.flat(),
+    )
+  }
+}
+
+/** Insere uma linha e devolve o id criado. */
+const inserirUm = async (sql, ...valores) => (await db.get(`${sql} RETURNING id`, ...valores)).id
+
 /** Insere todos os dados de exemplo. Espera um banco com tabelas vazias. */
-export function seed() {
+export async function seed() {
   const rnd = criarRandom(1998)
   const hoje = hojeISO()
   const agora = new Date()
   const inicio = toISODate(new Date(agora.getFullYear(), agora.getMonth() - 12, 1)) // 12 meses fechados + o mês atual
 
-  transaction(() => {
+  await transaction(async () => {
     // ---------- Usuários ----------
     const hash = bcrypt.hashSync(SENHA_PADRAO, 10)
-    const insUsuario = db.prepare('INSERT INTO usuarios (nome, email, senha_hash, papel) VALUES (?, ?, ?, ?)')
-    for (const u of USUARIOS) insUsuario.run(u.nome, u.email, hash, u.papel)
+    await inserirVarios('usuarios', ['nome', 'email', 'senha_hash', 'papel'], USUARIOS.map((u) => [u.nome, u.email, hash, u.papel]))
 
     // ---------- Unidades ----------
-    const insUnidade = db.prepare(`INSERT INTO unidades (nome, cidade, uf, minerio, tipo_lavra, inicio_operacao, capacidade_anual_t, descricao)
-      VALUES (:nome, :cidade, :uf, :minerio, :tipo_lavra, :inicio_operacao, :capacidade_anual_t, :descricao)`)
-    const unidadeIds = UNIDADES.map((u) => {
+    const unidadeIds = []
+    for (const u of UNIDADES) {
       const { teor: _t, precoPorTonelada: _p, ...dados } = u
-      return Number(insUnidade.run(dados).lastInsertRowid)
-    })
+      unidadeIds.push(await inserirUm(`INSERT INTO unidades (nome, cidade, uf, minerio, tipo_lavra, inicio_operacao, capacidade_anual_t, descricao)
+        VALUES (:nome, :cidade, :uf, :minerio, :tipo_lavra, :inicio_operacao, :capacidade_anual_t, :descricao)`, dados))
+    }
 
     // ---------- Funcionários ----------
-    const insFunc = db.prepare(`INSERT INTO funcionarios (matricula, nome, email, cargo, setor, unidade_id, salario, admissao, turno, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    const funcionarios = []
     const usados = new Set()
     for (let i = 1; i <= 72; i++) {
       let nome
@@ -149,12 +166,14 @@ export function seed() {
       const turno = setor === 'Administrativo' ? 'Administrativo' : rnd.escolher(['A', 'B', 'C'])
       const email = nome.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(' ', '.') + '@serraalta.com'
 
-      insFunc.run(`SA${String(i).padStart(5, '0')}`, nome, email, cargo, setor, unidade,
-        Math.round(rnd.entre(min, max) / 50) * 50, admissao, turno, status)
+      funcionarios.push([`SA${String(i).padStart(5, '0')}`, nome, email, cargo, setor, unidade,
+        Math.round(rnd.entre(min, max) / 50) * 50, admissao, turno, status])
     }
+    await inserirVarios('funcionarios',
+      ['matricula', 'nome', 'email', 'cargo', 'setor', 'unidade_id', 'salario', 'admissao', 'turno', 'status'], funcionarios)
 
     // ---------- Produção diária ----------
-    const insProd = db.prepare('INSERT INTO producao (data, unidade_id, toneladas, teor) VALUES (?, ?, ?, ?)')
+    const producao = []
     const producaoMensal = {} // 'AAAA-MM' -> [t por unidade]
     for (let dia = inicio; dia <= hoje; dia = somarDias(dia, 1)) {
       const mes = Number(dia.slice(5, 7))
@@ -164,16 +183,17 @@ export function seed() {
         const paradaProgramada = rnd.chance(0.02) ? 0.35 : 1
         const t = Math.round((u.capacidade_anual_t / 365) * rnd.entre(0.86, 1.06) * fatorChuva * paradaProgramada)
         const teor = Number(rnd.entre(...u.teor).toFixed(2))
-        insProd.run(dia, unidadeIds[i], t, teor)
+        producao.push([dia, unidadeIds[i], t, teor])
         const chave = dia.slice(0, 7)
         producaoMensal[chave] ??= UNIDADES.map(() => 0)
         producaoMensal[chave][i] += t
       })
     }
+    await inserirVarios('producao', ['data', 'unidade_id', 'toneladas', 'teor'], producao)
 
     // ---------- Lançamentos financeiros ----------
-    const insLanc = db.prepare(`INSERT INTO lancamentos (tipo, descricao, categoria, valor, data, unidade_id, criado_por)
-      VALUES (?, ?, ?, ?, ?, ?, 1)`)
+    const lancamentos = []
+    const insLanc = (...valores) => lancamentos.push([...valores, 1]) // criado_por = 1 (admin)
     const catReceita = { ferro: CATEGORIAS.receita[0], cobre: CATEGORIAS.receita[1], ouro: CATEGORIAS.receita[2] }
     // participação de cada despesa sobre a receita (aprox.)
     const despesas = [
@@ -198,21 +218,22 @@ export function seed() {
         // receita faturada em duas parcelas no mês
         for (const [dia, parte] of [[14, 0.5], [28, 0.5]]) {
           const data = dataDoMes(dia)
-          if (data) insLanc.run('receita', `Faturamento ${u.nome} — ${dia === 14 ? '1ª' : '2ª'} quinzena`, catReceita[u.minerio], Math.round(receita * parte), data, unidadeIds[i])
+          if (data) insLanc('receita', `Faturamento ${u.nome} — ${dia === 14 ? '1ª' : '2ª'} quinzena`, catReceita[u.minerio], Math.round(receita * parte), data, unidadeIds[i])
         }
         for (const [categoria, descricao, peso, dia] of despesas) {
           const data = dataDoMes(dia)
-          if (data) insLanc.run('despesa', `${descricao} — ${u.nome}`, categoria, Math.round(receita * peso * rnd.entre(0.88, 1.15)), data, unidadeIds[i])
+          if (data) insLanc('despesa', `${descricao} — ${u.nome}`, categoria, Math.round(receita * peso * rnd.entre(0.88, 1.15)), data, unidadeIds[i])
         }
       })
       const data = dataDoMes(25)
-      if (data && rnd.chance(0.5)) insLanc.run('receita', 'Venda de sucata e materiais inservíveis', 'Outras receitas', Math.round(rnd.entre(180_000, 650_000)), data, null)
-      if (data) insLanc.run('despesa', 'Despesas administrativas da sede', 'Outras despesas', Math.round(rnd.entre(1_200_000, 1_900_000)), data, null)
+      if (data && rnd.chance(0.5)) insLanc('receita', 'Venda de sucata e materiais inservíveis', 'Outras receitas', Math.round(rnd.entre(180_000, 650_000)), data, null)
+      if (data) insLanc('despesa', 'Despesas administrativas da sede', 'Outras despesas', Math.round(rnd.entre(1_200_000, 1_900_000)), data, null)
     }
+    await inserirVarios('lancamentos',
+      ['tipo', 'descricao', 'categoria', 'valor', 'data', 'unidade_id', 'criado_por'], lancamentos)
 
     // ---------- Equipamentos ----------
-    const insEquip = db.prepare(`INSERT INTO equipamentos (codigo, nome, tipo, fabricante, ano, unidade_id, status, horimetro, ultima_manutencao, proxima_manutencao)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    const equipamentos = []
     const frota = [
       ['ESC', 'Escavadeira hidráulica', 'Escavadeira', 4],
       ['CFE', 'Caminhão fora de estrada 240t', 'Caminhão fora de estrada', 9],
@@ -229,34 +250,31 @@ export function seed() {
         const proxima = somarDias(ultima, 90)
         const s = rnd.next()
         const status = s < 0.78 ? 'operando' : s < 0.93 ? 'manutencao' : 'parado'
-        insEquip.run(`${prefixo}-${String(n).padStart(2, '0')}`, `${nome} ${n}`, tipo, rnd.escolher(FABRICANTES),
-          rnd.inteiro(2012, 2025), unidade, status, Math.round(rnd.entre(4_000, 48_000)), ultima, proxima)
+        equipamentos.push([`${prefixo}-${String(n).padStart(2, '0')}`, `${nome} ${n}`, tipo, rnd.escolher(FABRICANTES),
+          rnd.inteiro(2012, 2025), unidade, status, Math.round(rnd.entre(4_000, 48_000)), ultima, proxima])
       }
     }
+    await inserirVarios('equipamentos', ['codigo', 'nome', 'tipo', 'fabricante', 'ano', 'unidade_id', 'status', 'horimetro',
+      'ultima_manutencao', 'proxima_manutencao'], equipamentos)
 
     // ---------- Vagas ----------
-    const insVaga = db.prepare(`INSERT INTO vagas (titulo, setor, unidade_id, tipo_contrato, descricao, requisitos,
-      escolaridade, experiencia, quantidade, ativa, criada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    const vagaIds = VAGAS.map((v, i) =>
-      Number(insVaga.run(v.titulo, v.setor, v.unidade === null ? null : unidadeIds[v.unidade], v.tipo_contrato,
-        v.descricao, v.requisitos, v.escolaridade, v.experiencia, v.quantidade, v.ativa ?? 1, `${somarDias(hoje, -(i * 6 + 3))} 09:00:00`).lastInsertRowid),
-    )
+    const vagaIds = []
+    for (const [i, v] of VAGAS.entries()) {
+      vagaIds.push(await inserirUm(`INSERT INTO vagas (titulo, setor, unidade_id, tipo_contrato, descricao, requisitos,
+        escolaridade, experiencia, quantidade, ativa, criada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.titulo, v.setor, v.unidade === null ? null : unidadeIds[v.unidade], v.tipo_contrato,
+      v.descricao, v.requisitos, v.escolaridade, v.experiencia, v.quantidade, v.ativa ?? 1, `${somarDias(hoje, -(i * 6 + 3))} 09:00:00`))
+    }
 
     // ---------- Mensagens do site ----------
-    const insContato = db.prepare(`INSERT INTO contatos (nome, email, assunto, mensagem, vaga_id, lido, criado_em)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    CONTATOS.forEach(([nome, email, assunto, mensagem, vaga], i) => {
-      insContato.run(nome, email, assunto, mensagem, vaga === undefined ? null : vagaIds[vaga], i > 3 ? 1 : 0,
-        `${somarDias(hoje, -i * 2)} ${String(8 + i).padStart(2, '0')}:15:00`)
-    })
+    await inserirVarios('contatos', ['nome', 'email', 'assunto', 'mensagem', 'vaga_id', 'lido', 'criado_em'],
+      CONTATOS.map(([nome, email, assunto, mensagem, vaga], i) => [
+        nome, email, assunto, mensagem, vaga === undefined ? null : vagaIds[vaga], i > 3 ? 1 : 0,
+        `${somarDias(hoje, -i * 2)} ${String(8 + i).padStart(2, '0')}:15:00`,
+      ]))
 
     // ---------- Área do candidato (contas do site) ----------
     // candidato@exemplo.com / serra123 já tem currículo, candidaturas e uma denúncia no histórico
-    const insConta = db.prepare(`INSERT INTO contas (nome, email, senha_hash, telefone, cidade, uf, escolaridade, formacao,
-      area_interesse, resumo, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    const insCurriculo = db.prepare('INSERT INTO curriculos (conta_id, nome_arquivo, tamanho, dados, enviado_em) VALUES (?, ?, ?, ?, ?)')
-    const insCandidatura = db.prepare(`INSERT INTO candidaturas (conta_id, vaga_id, mensagem, status, criado_em, atualizado_em)
-      VALUES (?, ?, ?, ?, ?, ?)`)
     const CANDIDATOS = [
       { nome: 'Lucas Ferreira', email: 'candidato@exemplo.com', telefone: '(37) 99876-5432', cidade: 'Itaúna', uf: 'MG',
         escolaridade: 'Técnico', formacao: 'Técnico em Eletrotécnica — SENAI Itaúna (2021)', area: 'Manutenção',
@@ -275,28 +293,30 @@ export function seed() {
         resumo: 'Técnica de segurança com experiência em obras e NR-33.',
         candidaturas: [[2, 'enviada', 'Tenho NR-33 e disponibilidade imediata.', -1]] },
     ]
-    const contaIds = CANDIDATOS.map((c, i) => {
+    const contaIds = []
+    for (const [i, c] of CANDIDATOS.entries()) {
       const criado = `${somarDias(hoje, -30 - i * 5)} 14:00:00`
-      const id = Number(insConta.run(c.nome, c.email, hash, c.telefone, c.cidade, c.uf, c.escolaridade, c.formacao, c.area,
-        c.resumo, criado).lastInsertRowid)
+      const id = await inserirUm(`INSERT INTO contas (nome, email, senha_hash, telefone, cidade, uf, escolaridade, formacao,
+        area_interesse, resumo, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      c.nome, c.email, hash, c.telefone, c.cidade, c.uf, c.escolaridade, c.formacao, c.area, c.resumo, criado)
       const pdf = pdfSimples(`Currículo — ${c.nome}`, [
         `${c.cidade}/${c.uf} · ${c.telefone} · ${c.email}`, '',
         'FORMAÇÃO', c.formacao, '', 'RESUMO', c.resumo, '',
         'Documento de exemplo gerado automaticamente (empresa fictícia).',
       ])
-      insCurriculo.run(id, `curriculo-${c.nome.split(' ')[0].toLowerCase()}.pdf`, pdf.length, pdf, criado)
-      for (const [vaga, status, mensagem, dias] of c.candidaturas) {
-        insCandidatura.run(id, vagaIds[vaga], mensagem, status, `${somarDias(hoje, dias)} 10:30:00`,
-          `${somarDias(hoje, status === 'enviada' ? dias : dias + 2)} ${status === 'enviada' ? '10:30:00' : '16:00:00'}`)
-      }
-      return id
-    })
+      await db.run('INSERT INTO curriculos (conta_id, nome_arquivo, tamanho, dados, enviado_em) VALUES (?, ?, ?, ?, ?)',
+        id, `curriculo-${c.nome.split(' ')[0].toLowerCase()}.pdf`, pdf.length, pdf, criado)
+      await inserirVarios('candidaturas', ['conta_id', 'vaga_id', 'mensagem', 'status', 'criado_em', 'atualizado_em'],
+        c.candidaturas.map(([vaga, status, mensagem, dias]) => [
+          id, vagaIds[vaga], mensagem, status, `${somarDias(hoje, dias)} 10:30:00`,
+          `${somarDias(hoje, status === 'enviada' ? dias : dias + 2)} ${status === 'enviada' ? '10:30:00' : '16:00:00'}`,
+        ]))
+      contaIds.push(id)
+    }
 
     // ---------- Canal de denúncias ----------
     // Protocolos fixos para dar para testar a consulta no site (ex.: SA-DEMO-2026)
-    const insDenuncia = db.prepare(`INSERT INTO denuncias
-      (protocolo, categoria, unidade_id, data_ocorrido, descricao, anonimo, nome, email, status, resposta, criado_em, atualizado_em, conta_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    const denuncias = []
     const DENUNCIAS = [
       ['SA-DEMO-2026', 'Segurança do trabalho', 0, -3, 'Na frente de lavra 3, caminhões estão trafegando sem respeitar a distância mínima das escavadeiras durante o carregamento, principalmente no turno da noite.', 1, null, null, 'em_analise', 'Recebemos sua denúncia. A equipe de Segurança fará inspeções surpresa no turno C nas próximas semanas.', -2],
       ['SA-7KQ2-M9XH', 'Assédio moral ou sexual', 1, -10, 'Um supervisor da área de manutenção grita com a equipe e faz ameaças de demissão na frente de todos quase diariamente.', 1, null, null, 'recebida', null, -1],
@@ -306,18 +326,20 @@ export function seed() {
     ]
     for (const [protocolo, categoria, unidade, diasOcorrido, descricao, anonimo, nome, email, status, resposta, diasCriacao, conta] of DENUNCIAS) {
       const criado = `${somarDias(hoje, diasCriacao - 1)} 19:40:00`
-      insDenuncia.run(protocolo, categoria, unidade === null ? null : unidadeIds[unidade],
+      denuncias.push([protocolo, categoria, unidade === null ? null : unidadeIds[unidade],
         diasOcorrido === null ? null : somarDias(hoje, diasOcorrido), descricao, anonimo, nome, email, status, resposta,
-        criado, status === 'recebida' ? criado : `${somarDias(hoje, diasCriacao)} 10:05:00`, conta === undefined ? null : contaIds[conta])
+        criado, status === 'recebida' ? criado : `${somarDias(hoje, diasCriacao)} 10:05:00`, conta === undefined ? null : contaIds[conta]])
     }
+    await inserirVarios('denuncias', ['protocolo', 'categoria', 'unidade_id', 'data_ocorrido', 'descricao', 'anonimo', 'nome',
+      'email', 'status', 'resposta', 'criado_em', 'atualizado_em', 'conta_id'], denuncias)
   })
 }
 
 /** Popula o banco somente se ele estiver vazio (primeira execução). */
-export function seedIfEmpty() {
-  const { total } = db.prepare('SELECT COUNT(*) AS total FROM usuarios').get()
+export async function seedIfEmpty() {
+  const { total } = await db.get('SELECT COUNT(*) AS total FROM usuarios')
   if (total === 0) {
-    seed()
+    await seed()
     return true
   }
   return false

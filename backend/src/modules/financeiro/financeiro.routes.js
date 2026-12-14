@@ -24,33 +24,33 @@ function montarFiltro(f) {
   if (f.tipo) { condicoes.push('l.tipo = :tipo'); params.tipo = f.tipo }
   if (f.categoria) { condicoes.push('l.categoria = :categoria'); params.categoria = f.categoria }
   if (f.unidade_id) { condicoes.push('l.unidade_id = :unidade_id'); params.unidade_id = f.unidade_id }
-  if (f.busca) { condicoes.push('l.descricao LIKE :busca'); params.busca = `%${f.busca}%` }
+  // ILIKE: como o LIKE, mas sem diferenciar maiúsculas de minúsculas (no PostgreSQL o LIKE diferencia)
+  if (f.busca) { condicoes.push('l.descricao ILIKE :busca'); params.busca = `%${f.busca}%` }
   return { where: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', params }
 }
 
-const buscar = (id) => {
-  const l = db.prepare(`${SELECT} WHERE l.id = ?`).get(id)
+const buscar = async (id) => {
+  const l = await db.get(`${SELECT} WHERE l.id = ?`, id)
   if (!l) throw notFoundError('Lançamento')
   return l
 }
 
-router.get('/', validate({ query: filtroLancamentos }), (req, res) => {
+router.get('/', validate({ query: filtroLancamentos }), async (req, res) => {
   const { where, params } = montarFiltro(req.valid.query)
-  const itens = db.prepare(`${SELECT} ${where} ORDER BY l.data DESC, l.id DESC`).all(params)
-  const totais = db
-    .prepare(
-      `SELECT
-         IFNULL(SUM(CASE WHEN l.tipo = 'receita' THEN l.valor END), 0) AS receitas,
-         IFNULL(SUM(CASE WHEN l.tipo = 'despesa' THEN l.valor END), 0) AS despesas
-       FROM lancamentos l ${where}`,
-    )
-    .get(params)
+  const itens = await db.all(`${SELECT} ${where} ORDER BY l.data DESC, l.id DESC`, params)
+  const totais = await db.get(
+    `SELECT
+       COALESCE(SUM(CASE WHEN l.tipo = 'receita' THEN l.valor END), 0) AS receitas,
+       COALESCE(SUM(CASE WHEN l.tipo = 'despesa' THEN l.valor END), 0) AS despesas
+     FROM lancamentos l ${where}`,
+    params,
+  )
   res.json({ itens, totais: { ...totais, saldo: totais.receitas - totais.despesas } })
 })
 
-router.get('/export.csv', validate({ query: filtroLancamentos }), (req, res) => {
+router.get('/export.csv', validate({ query: filtroLancamentos }), async (req, res) => {
   const { where, params } = montarFiltro(req.valid.query)
-  const linhas = db.prepare(`${SELECT} ${where} ORDER BY l.data, l.id`).all(params)
+  const linhas = await db.all(`${SELECT} ${where} ORDER BY l.data, l.id`, params)
   const csv = toCsv(linhas, [
     { chave: 'data', titulo: 'Data' },
     { chave: 'tipo', titulo: 'Tipo', formato: (v) => (v === 'receita' ? 'Receita' : 'Despesa') },
@@ -62,23 +62,23 @@ router.get('/export.csv', validate({ query: filtroLancamentos }), (req, res) => 
   enviarCsv(res, 'lancamentos.csv', csv)
 })
 
-router.get('/:id', validate({ params: idParams }), (req, res) => {
-  res.json(buscar(req.valid.params.id))
+router.get('/:id', validate({ params: idParams }), async (req, res) => {
+  res.json(await buscar(req.valid.params.id))
 })
 
-router.post('/', validate({ body: lancamentoSchema }), (req, res) => {
-  const id = repo.insert({ ...req.valid.body, criado_por: req.user.sub })
-  res.status(201).json(buscar(id))
+router.post('/', validate({ body: lancamentoSchema }), async (req, res) => {
+  const id = await repo.insert({ ...req.valid.body, criado_por: req.user.sub })
+  res.status(201).json(await buscar(id))
 })
 
-router.put('/:id', validate({ params: idParams, body: lancamentoSchema }), (req, res) => {
-  const atual = buscar(req.valid.params.id)
-  repo.update(atual.id, { ...req.valid.body, criado_por: atual.criado_por })
-  res.json(buscar(atual.id))
+router.put('/:id', validate({ params: idParams, body: lancamentoSchema }), async (req, res) => {
+  const atual = await buscar(req.valid.params.id)
+  await repo.update(atual.id, { ...req.valid.body, criado_por: atual.criado_por })
+  res.json(await buscar(atual.id))
 })
 
-router.delete('/:id', validate({ params: idParams }), (req, res) => {
-  if (!repo.remove(req.valid.params.id)) throw notFoundError('Lançamento')
+router.delete('/:id', validate({ params: idParams }), async (req, res) => {
+  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Lançamento')
   res.status(204).end()
 })
 

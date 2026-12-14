@@ -32,46 +32,47 @@ const equipamentoSchema = z.object({
 const SELECT = `SELECT e.*, u.nome AS unidade_nome,
     CASE
       WHEN e.proxima_manutencao IS NULL THEN 'sem_plano'
-      WHEN e.proxima_manutencao < date('now', 'localtime') THEN 'atrasada'
-      WHEN e.proxima_manutencao <= date('now', 'localtime', '+15 days') THEN 'proxima'
+      WHEN e.proxima_manutencao < hoje_local() THEN 'atrasada'
+      WHEN e.proxima_manutencao <= hoje_local(15) THEN 'proxima'
       ELSE 'em_dia'
     END AS situacao_manutencao
   FROM equipamentos e LEFT JOIN unidades u ON u.id = e.unidade_id`
 
-const buscar = (id) => {
-  const e = db.prepare(`${SELECT} WHERE e.id = ?`).get(id)
+const buscar = async (id) => {
+  const e = await db.get(`${SELECT} WHERE e.id = ?`, id)
   if (!e) throw notFoundError('Equipamento')
   return e
 }
 
-router.get('/', (_req, res) => {
-  res.json(db.prepare(`${SELECT} ORDER BY e.codigo`).all())
+router.get('/', async (_req, res) => {
+  res.json(await db.all(`${SELECT} ORDER BY e.codigo`))
 })
 
-router.post('/', validate({ body: equipamentoSchema }), (req, res) => {
-  const id = repo.insert(req.valid.body)
-  res.status(201).json(buscar(id))
+router.post('/', validate({ body: equipamentoSchema }), async (req, res) => {
+  const id = await repo.insert(req.valid.body)
+  res.status(201).json(await buscar(id))
 })
 
-router.put('/:id', validate({ params: idParams, body: equipamentoSchema }), (req, res) => {
-  buscar(req.valid.params.id)
-  repo.update(req.valid.params.id, req.valid.body)
-  res.json(buscar(req.valid.params.id))
+router.put('/:id', validate({ params: idParams, body: equipamentoSchema }), async (req, res) => {
+  await buscar(req.valid.params.id)
+  await repo.update(req.valid.params.id, req.valid.body)
+  res.json(await buscar(req.valid.params.id))
 })
 
 // Registra uma manutenção concluída hoje e agenda a próxima
-router.post('/:id/manutencao', validate({ params: idParams }), (req, res) => {
+router.post('/:id/manutencao', validate({ params: idParams }), async (req, res) => {
   const { id } = req.valid.params
-  buscar(id)
+  await buscar(id)
   const hoje = hojeISO()
-  db.prepare(
+  await db.run(
     `UPDATE equipamentos SET status = 'operando', ultima_manutencao = ?, proxima_manutencao = ? WHERE id = ?`,
-  ).run(hoje, somarDias(hoje, INTERVALO_MANUTENCAO_DIAS), id)
-  res.json(buscar(id))
+    hoje, somarDias(hoje, INTERVALO_MANUTENCAO_DIAS), id,
+  )
+  res.json(await buscar(id))
 })
 
-router.delete('/:id', validate({ params: idParams }), (req, res) => {
-  if (!repo.remove(req.valid.params.id)) throw notFoundError('Equipamento')
+router.delete('/:id', validate({ params: idParams }), async (req, res) => {
+  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Equipamento')
   res.status(204).end()
 })
 

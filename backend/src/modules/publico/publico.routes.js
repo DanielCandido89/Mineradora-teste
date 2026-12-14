@@ -17,31 +17,32 @@ const SELECT_VAGA = `SELECT v.id, v.titulo, v.setor, v.tipo_contrato, v.descrica
   FROM vagas v LEFT JOIN unidades u ON u.id = v.unidade_id
   WHERE v.ativa = 1`
 
-router.get('/unidades', (_req, res) => {
+router.get('/unidades', async (_req, res) => {
   res.json(
-    db
-      .prepare('SELECT id, nome, cidade, uf, minerio, tipo_lavra, inicio_operacao, capacidade_anual_t, descricao FROM unidades ORDER BY id')
-      .all(),
+    await db.all('SELECT id, nome, cidade, uf, minerio, tipo_lavra, inicio_operacao, capacidade_anual_t, descricao FROM unidades ORDER BY id'),
   )
 })
 
-router.get('/vagas', (_req, res) => {
-  res.json(db.prepare(`${SELECT_VAGA} ORDER BY v.criada_em DESC`).all())
+router.get('/vagas', async (_req, res) => {
+  res.json(await db.all(`${SELECT_VAGA} ORDER BY v.criada_em DESC`))
 })
 
-router.get('/vagas/:id', validate({ params: idParams }), (req, res) => {
-  const vaga = db.prepare(`${SELECT_VAGA} AND v.id = ?`).get(req.valid.params.id)
+router.get('/vagas/:id', validate({ params: idParams }), async (req, res) => {
+  const vaga = await db.get(`${SELECT_VAGA} AND v.id = ?`, req.valid.params.id)
   if (!vaga) throw notFoundError('Vaga')
   res.json(vaga)
 })
 
-// Números "ao vivo" mostrados no site
-router.get('/indicadores', (_req, res) => {
-  const { producao12m } = db
-    .prepare(`SELECT IFNULL(SUM(toneladas), 0) AS producao12m FROM producao WHERE data >= date('now', 'localtime', '-12 months')`)
-    .get()
-  const { vagasAbertas } = db.prepare('SELECT COUNT(*) AS vagasAbertas FROM vagas WHERE ativa = 1').get()
-  const { unidades } = db.prepare('SELECT COUNT(*) AS unidades FROM unidades').get()
+// Números "ao vivo" mostrados no site.
+// Atenção: no PostgreSQL, apelidos com maiúsculas precisam de aspas ("vagasAbertas"),
+// senão viram minúsculas (vagasabertas).
+router.get('/indicadores', async (_req, res) => {
+  const { producao12m } = await db.get(
+    `SELECT COALESCE(SUM(toneladas), 0) AS producao12m FROM producao
+     WHERE data >= to_char((now() AT TIME ZONE 'America/Sao_Paulo') - interval '12 months', 'YYYY-MM-DD')`,
+  )
+  const { vagasAbertas } = await db.get('SELECT COUNT(*) AS "vagasAbertas" FROM vagas WHERE ativa = 1')
+  const { unidades } = await db.get('SELECT COUNT(*) AS unidades FROM unidades')
   res.json({ producao12m, vagasAbertas, unidades })
 })
 
@@ -64,15 +65,16 @@ const limitarContato = rateLimit({
   message: { erro: 'Você enviou muitas mensagens. Tente novamente mais tarde.' },
 })
 
-router.post('/contato', limitarContato, validate({ body: contatoSchema }), (req, res) => {
+router.post('/contato', limitarContato, validate({ body: contatoSchema }), async (req, res) => {
   const { nome, email, telefone = null, assunto, mensagem, vaga_id = null } = req.valid.body
-  if (vaga_id && !db.prepare('SELECT 1 FROM vagas WHERE id = ? AND ativa = 1').get(vaga_id)) {
+  if (vaga_id && !(await db.get('SELECT 1 FROM vagas WHERE id = ? AND ativa = 1', vaga_id))) {
     throw new HttpError(400, 'Esta vaga não está mais aberta')
   }
-  const r = db
-    .prepare('INSERT INTO contatos (nome, email, telefone, assunto, mensagem, vaga_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(nome, email, telefone, assunto, mensagem, vaga_id)
-  res.status(201).json({ id: Number(r.lastInsertRowid), mensagem: 'Recebemos sua mensagem! Retornaremos em até 2 dias úteis.' })
+  const { id } = await db.get(
+    'INSERT INTO contatos (nome, email, telefone, assunto, mensagem, vaga_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    nome, email, telefone, assunto, mensagem, vaga_id,
+  )
+  res.status(201).json({ id, mensagem: 'Recebemos sua mensagem! Retornaremos em até 2 dias úteis.' })
 })
 
 export default router

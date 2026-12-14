@@ -25,36 +25,37 @@ const filtros = z.object({
   status: z.enum(Object.keys(STATUS_CANDIDATURA)).optional(),
 })
 
-router.get('/', validate({ query: filtros }), (req, res) => {
+router.get('/', validate({ query: filtros }), async (req, res) => {
   const { vaga_id, status } = req.valid.query
   const where = []
   if (vaga_id) where.push('ca.vaga_id = :vaga_id')
   if (status) where.push('ca.status = :status')
   res.json(
-    db
-      .prepare(`${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ca.criado_em DESC`)
-      .all({ ...(vaga_id && { vaga_id }), ...(status && { status }) }),
+    await db.all(
+      `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY ca.criado_em DESC`,
+      { ...(vaga_id && { vaga_id }), ...(status && { status }) },
+    ),
   )
 })
 
 router.patch(
   '/:id',
   validate({ params: idParams, body: z.object({ status: z.enum(Object.keys(STATUS_CANDIDATURA)) }) }),
-  (req, res) => {
-    const { changes } = db
-      .prepare(`UPDATE candidaturas SET status = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?`)
-      .run(req.valid.body.status, req.valid.params.id)
+  async (req, res) => {
+    const { changes } = await db.run(
+      'UPDATE candidaturas SET status = ?, atualizado_em = agora_local() WHERE id = ?',
+      req.valid.body.status, req.valid.params.id,
+    )
     if (!changes) throw notFoundError('Candidatura')
-    res.json(db.prepare(`${SELECT} WHERE ca.id = ?`).get(req.valid.params.id))
+    res.json(await db.get(`${SELECT} WHERE ca.id = ?`, req.valid.params.id))
   },
 )
 
-router.get('/:id/curriculo', validate({ params: idParams }), (req, res) => {
-  const cv = db
-    .prepare(
-      `SELECT cv.nome_arquivo, cv.dados FROM candidaturas ca JOIN curriculos cv ON cv.conta_id = ca.conta_id WHERE ca.id = ?`,
-    )
-    .get(req.valid.params.id)
+router.get('/:id/curriculo', validate({ params: idParams }), async (req, res) => {
+  const cv = await db.get(
+    'SELECT cv.nome_arquivo, cv.dados FROM candidaturas ca JOIN curriculos cv ON cv.conta_id = ca.conta_id WHERE ca.id = ?',
+    req.valid.params.id,
+  )
   if (!cv) throw notFoundError('Currículo')
   enviarPdf(res, cv)
 })

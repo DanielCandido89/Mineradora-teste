@@ -9,23 +9,23 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
  * Usa crypto.randomInt (aleatoriedade criptográfica): não dá para adivinhar
  * o protocolo de outra pessoa a partir do seu.
  */
-export function gerarProtocolo() {
+export async function gerarProtocolo() {
   const bloco = () => Array.from({ length: 4 }, () => ALFABETO[randomInt(ALFABETO.length)]).join('')
   let protocolo
   do {
     protocolo = `SA-${bloco()}-${bloco()}`
-  } while (db.prepare('SELECT 1 FROM denuncias WHERE protocolo = ?').get(protocolo))
+  } while (await db.get('SELECT 1 FROM denuncias WHERE protocolo = ?', protocolo))
   return protocolo
 }
 
 /** Registra a denúncia. Se for anônima, descarta qualquer dado pessoal enviado. */
-export function registrarDenuncia(dados, contaId = null) {
-  const protocolo = gerarProtocolo()
+export async function registrarDenuncia(dados, contaId = null) {
+  const protocolo = await gerarProtocolo()
   const identificada = !dados.anonimo
-  db.prepare(
+  await db.run(
     `INSERT INTO denuncias (protocolo, categoria, unidade_id, data_ocorrido, descricao, anonimo, nome, email, telefone, conta_id)
      VALUES (:protocolo, :categoria, :unidade_id, :data_ocorrido, :descricao, :anonimo, :nome, :email, :telefone, :conta_id)`,
-  ).run({
+  {
     protocolo,
     categoria: dados.categoria,
     unidade_id: dados.unidade_id ?? null,

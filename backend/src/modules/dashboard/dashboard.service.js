@@ -10,22 +10,21 @@ function ultimosMeses(qtd = 13) {
   })
 }
 
-// Janela: 12 meses fechados + o mês atual
-const INICIO_JANELA = `date('now', 'localtime', 'start of month', '-12 months')`
-const INICIO_MES_ATUAL = `date('now', 'localtime', 'start of month')`
+// Janela: 12 meses fechados + o mês atual (funções definidas no schema.sql)
+const INICIO_JANELA = 'inicio_do_mes(-12)'
+const INICIO_MES_ATUAL = 'inicio_do_mes()'
 
 const variacao = (atual, anterior) => (anterior ? (atual - anterior) / anterior : null)
 
-function resumoFinanceiro(meses) {
-  const linhas = db
-    .prepare(
-      `SELECT strftime('%Y-%m', data) AS mes,
-         SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END) AS receitas,
-         SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END) AS despesas
-       FROM lancamentos WHERE data >= ${INICIO_JANELA}
-       GROUP BY mes`,
-    )
-    .all()
+async function resumoFinanceiro(meses) {
+  // substr(data, 1, 7) pega o "AAAA-MM" da data
+  const linhas = await db.all(
+    `SELECT substr(data, 1, 7) AS mes,
+       SUM(CASE WHEN tipo = 'receita' THEN valor ELSE 0 END) AS receitas,
+       SUM(CASE WHEN tipo = 'despesa' THEN valor ELSE 0 END) AS despesas
+     FROM lancamentos WHERE data >= ${INICIO_JANELA}
+     GROUP BY mes`,
+  )
   const porMes = Object.fromEntries(linhas.map((l) => [l.mes, l]))
   const serie = meses.map((mes) => {
     const { receitas = 0, despesas = 0 } = porMes[mes] ?? {}
@@ -37,21 +36,17 @@ function resumoFinanceiro(meses) {
   const antes = serie.at(-3)
   const total = serie.slice(0, -1).reduce((acc, m) => ({ receitas: acc.receitas + m.receitas, despesas: acc.despesas + m.despesas }), { receitas: 0, despesas: 0 })
 
-  const despesasPorCategoria = db
-    .prepare(
-      `SELECT categoria, SUM(valor) AS valor FROM lancamentos
-       WHERE tipo = 'despesa' AND data >= ${INICIO_JANELA} AND data < ${INICIO_MES_ATUAL}
-       GROUP BY categoria ORDER BY valor DESC`,
-    )
-    .all()
+  const despesasPorCategoria = await db.all(
+    `SELECT categoria, SUM(valor) AS valor FROM lancamentos
+     WHERE tipo = 'despesa' AND data >= ${INICIO_JANELA} AND data < ${INICIO_MES_ATUAL}
+     GROUP BY categoria ORDER BY valor DESC`,
+  )
 
-  const ultimosLancamentos = db
-    .prepare(
-      `SELECT l.id, l.tipo, l.descricao, l.categoria, l.valor, l.data, u.nome AS unidade_nome
-       FROM lancamentos l LEFT JOIN unidades u ON u.id = l.unidade_id
-       ORDER BY l.data DESC, l.id DESC LIMIT 6`,
-    )
-    .all()
+  const ultimosLancamentos = await db.all(
+    `SELECT l.id, l.tipo, l.descricao, l.categoria, l.valor, l.data, u.nome AS unidade_nome
+     FROM lancamentos l LEFT JOIN unidades u ON u.id = l.unidade_id
+     ORDER BY l.data DESC, l.id DESC LIMIT 6`,
+  )
 
   return {
     serie,
@@ -70,15 +65,13 @@ function resumoFinanceiro(meses) {
   }
 }
 
-function resumoOperacoes(meses) {
-  const unidades = db.prepare('SELECT id, nome, minerio FROM unidades ORDER BY id').all()
-  const linhas = db
-    .prepare(
-      `SELECT strftime('%Y-%m', data) AS mes, unidade_id, SUM(toneladas) AS toneladas
-       FROM producao WHERE data >= ${INICIO_JANELA}
-       GROUP BY mes, unidade_id`,
-    )
-    .all()
+async function resumoOperacoes(meses) {
+  const unidades = await db.all('SELECT id, nome, minerio FROM unidades ORDER BY id')
+  const linhas = await db.all(
+    `SELECT substr(data, 1, 7) AS mes, unidade_id, SUM(toneladas) AS toneladas
+     FROM producao WHERE data >= ${INICIO_JANELA}
+     GROUP BY mes, unidade_id`,
+  )
 
   const serie = meses.map((mes) => {
     const item = { mes, total: 0 }
@@ -90,26 +83,23 @@ function resumoOperacoes(meses) {
     return item
   })
 
-  const equipamentos = db
-    .prepare(
-      `SELECT
-         SUM(status = 'operando') AS operando,
-         SUM(status = 'manutencao') AS manutencao,
-         SUM(status = 'parado') AS parado,
-         SUM(proxima_manutencao < date('now', 'localtime')) AS atrasadas,
-         COUNT(*) AS total
-       FROM equipamentos`,
-    )
-    .get()
+  // COUNT(*) FILTER (WHERE ...) conta só as linhas que atendem à condição
+  const equipamentos = await db.get(
+    `SELECT
+       COUNT(*) FILTER (WHERE status = 'operando') AS operando,
+       COUNT(*) FILTER (WHERE status = 'manutencao') AS manutencao,
+       COUNT(*) FILTER (WHERE status = 'parado') AS parado,
+       COUNT(*) FILTER (WHERE proxima_manutencao < hoje_local()) AS atrasadas,
+       COUNT(*) AS total
+     FROM equipamentos`,
+  )
 
-  const proximasManutencoes = db
-    .prepare(
-      `SELECT e.id, e.codigo, e.nome, e.proxima_manutencao, e.status, u.nome AS unidade_nome
-       FROM equipamentos e LEFT JOIN unidades u ON u.id = e.unidade_id
-       WHERE e.proxima_manutencao IS NOT NULL
-       ORDER BY e.proxima_manutencao LIMIT 6`,
-    )
-    .all()
+  const proximasManutencoes = await db.all(
+    `SELECT e.id, e.codigo, e.nome, e.proxima_manutencao, e.status, u.nome AS unidade_nome
+     FROM equipamentos e LEFT JOIN unidades u ON u.id = e.unidade_id
+     WHERE e.proxima_manutencao IS NOT NULL
+     ORDER BY e.proxima_manutencao LIMIT 6`,
+  )
 
   const fechado = serie.at(-2)
   const antes = serie.at(-3)
@@ -124,16 +114,17 @@ function resumoOperacoes(meses) {
   }
 }
 
-function resumoPessoas() {
+async function resumoPessoas() {
   const porStatus = Object.fromEntries(
-    db.prepare('SELECT status, COUNT(*) AS total FROM funcionarios GROUP BY status').all().map((l) => [l.status, l.total]),
+    (await db.all('SELECT status, COUNT(*) AS total FROM funcionarios GROUP BY status')).map((l) => [l.status, l.total]),
   )
-  const { folha } = db.prepare(`SELECT IFNULL(SUM(salario), 0) AS folha FROM funcionarios WHERE status <> 'desligado'`).get()
-  const porSetor = db
-    .prepare(`SELECT setor, COUNT(*) AS total FROM funcionarios WHERE status <> 'desligado' GROUP BY setor ORDER BY total DESC`)
-    .all()
-  const { naoLidas } = db.prepare('SELECT COUNT(*) AS naoLidas FROM contatos WHERE lido = 0').get()
-  const { abertas } = db.prepare('SELECT COUNT(*) AS abertas FROM vagas WHERE ativa = 1').get()
+  const { folha } = await db.get(`SELECT COALESCE(SUM(salario), 0) AS folha FROM funcionarios WHERE status <> 'desligado'`)
+  const porSetor = await db.all(
+    `SELECT setor, COUNT(*) AS total FROM funcionarios WHERE status <> 'desligado' GROUP BY setor ORDER BY total DESC`,
+  )
+  // Apelido com maiúscula precisa de aspas no PostgreSQL ("naoLidas"); sem aspas viraria "naolidas"
+  const { naoLidas } = await db.get('SELECT COUNT(*) AS "naoLidas" FROM contatos WHERE lido = 0')
+  const { abertas } = await db.get('SELECT COUNT(*) AS abertas FROM vagas WHERE ativa = 1')
 
   return {
     porStatus,
@@ -147,12 +138,12 @@ function resumoPessoas() {
 }
 
 /** Monta o dashboard com apenas as seções que o papel do usuário pode ver. */
-export function montarDashboard(papel) {
+export async function montarDashboard(papel) {
   const meses = ultimosMeses(13)
   return {
     meses,
-    financeiro: podeAcessar(papel, 'financeiro') ? resumoFinanceiro(meses) : null,
-    operacoes: podeAcessar(papel, 'producao') ? resumoOperacoes(meses) : null,
-    pessoas: podeAcessar(papel, 'funcionarios') ? resumoPessoas() : null,
+    financeiro: podeAcessar(papel, 'financeiro') ? await resumoFinanceiro(meses) : null,
+    operacoes: podeAcessar(papel, 'producao') ? await resumoOperacoes(meses) : null,
+    pessoas: podeAcessar(papel, 'funcionarios') ? await resumoPessoas() : null,
   }
 }

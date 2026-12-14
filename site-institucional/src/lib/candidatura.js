@@ -27,7 +27,7 @@ export const rotuloStatus = (s) => STATUS_CANDIDATURA[s] ?? s
 export const ETAPAS_CANDIDATURA = ['enviada', 'em_analise', 'entrevista', 'resultado']
 export const etapaAtual = (status) => (status === 'aprovada' || status === 'nao_selecionada' ? 3 : ETAPAS_CANDIDATURA.indexOf(status))
 
-// Datas vêm do SQLite como "2026-12-04" ou "2026-12-04 10:30:00" (horário local).
+// Datas vêm do banco como "2026-12-04" ou "2026-12-04 10:30:00" (horário local).
 // Só a data seria lida como UTC e poderia virar o dia anterior; por isso o meio-dia.
 export const dataBR = (texto) =>
   new Date(texto.length === 10 ? `${texto}T12:00:00` : texto.replace(' ', 'T')).toLocaleDateString('pt-BR')

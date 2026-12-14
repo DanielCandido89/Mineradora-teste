@@ -3,5 +3,6 @@ dist/
 .env
 backend/data/*.db
 backend/data/*.db-*
+backend/data/pglite/
 *.log
 .DS_Store

@@ -1,16 +1,17 @@
 // Testes de integração da API — rodam com: npm test
-// Usam um banco em memória, então não mexem nos seus dados.
+// Usam um PostgreSQL embutido (PGlite) só na memória, então não mexem nos seus dados.
 process.env.NODE_ENV = 'test'
-process.env.DB_PATH = ':memory:'
+process.env.PGLITE_DIR = ':memory:'
+delete process.env.DATABASE_URL // nunca rodar os testes no banco do Railway
 
-import { before, describe, test } from 'node:test'
+import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 
 const { app } = await import('../src/app.js')
 const { seed } = await import('../src/database/seed.js')
 const { caixaDeTeste } = await import('../src/utils/email.js')
-const { db } = await import('../src/database/connection.js')
+const { db, fecharBanco } = await import('../src/database/connection.js')
 
 const login = async (email) => {
   const res = await request(app).post('/api/auth/login').send({ email, senha: 'serra123' })
@@ -21,10 +22,12 @@ let tokenAdmin
 let tokenRh
 
 before(async () => {
-  seed()
+  await seed()
   tokenAdmin = await login('admin@serraalta.com')
   tokenRh = await login('rh@serraalta.com')
 })
+
+after(() => fecharBanco())
 
 describe('autenticação', () => {
   test('recusa senha errada', async () => {
@@ -358,7 +361,7 @@ describe('esqueceu a senha', () => {
   test('link expirado não funciona', async () => {
     await request(app).post('/api/auth/esqueci-senha').send({ email: 'financeiro@serraalta.com' })
     const token = tokenDoEmail('financeiro@serraalta.com')
-    db.prepare("UPDATE redefinicoes_senha SET expira_em = '2000-01-01T00:00:00.000Z'").run()
+    await db.run("UPDATE redefinicoes_senha SET expira_em = '2000-01-01T00:00:00.000Z'")
     const res = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'novaSenha2026' })
     assert.equal(res.status, 400)
   })
