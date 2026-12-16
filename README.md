@@ -8,7 +8,16 @@ Mineradora **fictícia** com três aplicações que conversam entre si:
 | `painel-gestao/` | Painel interno com login: finanças, produção, frota, funcionários, vagas, candidaturas, mensagens, denúncias | http://localhost:5174 |
 | `backend/` | API REST + banco de dados PostgreSQL usada pelos dois | http://localhost:3333/api |
 | `shared/` | Constantes usadas pelos três (setores, categorias, permissões...) | — |
-| `_versao-simples/` | Primeira versão em HTML/CSS/JS puro (guardada como referência) | — |
+| `docs/` | Guias de estudo: [como funciona a API](docs/COMO-FUNCIONA-A-API.md) e [passo a passo do deploy](docs/PASSO-A-PASSO.md) | — |
+| `insomnia/` | Coleção de requisições para testar a API no Insomnia | — |
+
+## No ar
+
+| O quê | Endereço | Onde roda |
+|---|---|---|
+| Site | https://serra-alta-site.vercel.app | Vercel |
+| Painel | https://serra-alta-painel.vercel.app | Vercel |
+| API | https://mineradora-teste-production.up.railway.app/api | Railway (com o banco PostgreSQL) |
 
 ## Como rodar
 
@@ -25,7 +34,10 @@ O banco é **PostgreSQL**:
   Na primeira execução ele é criado em `backend/data/pglite/` com 13 meses de dados de exemplo.
 - **Com `DATABASE_URL` no `backend/.env`**, a API usa esse PostgreSQL (por exemplo, o do Railway).
 
-### Contas do painel (senha de todas: `serra123`)
+### Contas do painel (senha de todas no computador: `serra123`)
+
+> A senha `serra123` só vale no banco local, criado pelo `npm run seed`.
+> No banco do Railway (site no ar) as senhas foram trocadas com `npm run trocar-senhas` e não ficam no repositório.
 
 | E-mail | Perfil | Vê |
 |---|---|---|
@@ -46,6 +58,7 @@ npm run seed     # apaga o banco e recria os dados de exemplo (cuidado se o DATA
 npm test         # testes automatizados da API (sempre num banco temporário, na memória)
 npm run build    # gera a versão de produção do painel e do site
 npm run dev:api  # sobe só a API (também: dev:painel, dev:site)
+npm run trocar-senhas  # troca as senhas das contas de demonstração no banco do DATABASE_URL
 ```
 
 ## Como as partes se ligam
