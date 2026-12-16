@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { Download, FileText, GraduationCap, Link2, Mail, MapPin, Phone, TriangleAlert } from 'lucide-react'
@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { ESCOLARIDADES, STATUS_CANDIDATURA } from '@serra-alta/shared'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { Campo, Select } from '../components/ui/Campos'
+import { Busca, Campo, Select } from '../components/ui/Campos'
 import { DataTable } from '../components/ui/DataTable'
 import { Carregando, Erro } from '../components/ui/Estados'
 import { Modal } from '../components/ui/Modal'
@@ -14,7 +14,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { useAcao, useLista } from '../hooks/useRecurso'
 import { baixarArquivo } from '../lib/api'
-import { dataHora } from '../lib/format'
+import { contemTermo, dataHora } from '../lib/format'
 import { statusCandidatura } from '../lib/status'
 
 const RECURSO = '/candidaturas'
@@ -28,6 +28,8 @@ export default function Candidaturas() {
   const lista = useLista(RECURSO)
   const { data: vagas = [] } = useLista('/vagas')
   const [aberta, setAberta] = useState(null)
+  const [termo, setTermo] = useState('')
+  const busca = useDeferredValue(termo) // não trava a digitação
   const vaga = params.get('vaga') ?? ''
   const status = params.get('status') ?? ''
 
@@ -40,7 +42,12 @@ export default function Candidaturas() {
     })
 
   const todas = useMemo(() => lista.data ?? [], [lista.data])
-  const filtradas = todas.filter((c) => (!vaga || String(c.vaga_id) === vaga) && (!status || c.status === status))
+  const filtradas = todas.filter(
+    (c) =>
+      contemTermo(busca, c.nome, c.email) &&
+      (!vaga || String(c.vaga_id) === vaga) &&
+      (!status || c.status === status),
+  )
   const contagem = Object.fromEntries(opcoesStatus.map(({ valor }) => [valor, todas.filter((c) => c.status === valor).length]))
 
   const colunas = [
@@ -80,6 +87,13 @@ export default function Candidaturas() {
   return (
     <>
       <PageHeader titulo="Candidaturas" descricao="Feitas pela área do candidato no site, com currículo em PDF.">
+        <Busca
+          placeholder="Buscar por nome ou e-mail"
+          value={termo}
+          onChange={(e) => setTermo(e.target.value)}
+          className="w-64"
+          aria-label="Buscar candidato"
+        />
         <Select
           opcoes={vagas.map((v) => ({ valor: String(v.id), rotulo: v.titulo }))}
           vazio="Todas as vagas"
@@ -123,12 +137,19 @@ export default function Candidaturas() {
 
 function DetalheCandidatura({ candidatura: c, onFechar }) {
   const [status, setStatus] = useState('')
-  const atualizar = useAcao(RECURSO, ({ id, status }) => ({ caminho: `/${id}`, body: { status } }), { mensagem: 'Candidatura atualizada' })
+  const [avisar, setAvisar] = useState(true)
+  const atualizar = useAcao(RECURSO, ({ id, status, avisar }) => ({ caminho: `/${id}`, body: { status, avisar } }), { mensagem: 'Candidatura atualizada' })
 
   useEffect(() => {
     // Ao abrir uma candidatura nova, já sugere "Em análise"
-    if (c) setStatus(c.status === 'enviada' ? 'em_analise' : c.status)
+    if (c) {
+      setStatus(c.status === 'enviada' ? 'em_analise' : c.status)
+      setAvisar(true)
+    }
   }, [c])
+
+  // O e-mail só sai se o status mudar (e "Enviada" não gera aviso)
+  const vaiMudar = c && status !== c.status && status !== 'enviada'
 
   const baixar = () =>
     baixarArquivo(`${RECURSO}/${c.id}/curriculo`, c.curriculo_nome ?? 'curriculo.pdf').catch((e) => toast.error(e.message))
@@ -144,7 +165,7 @@ function DetalheCandidatura({ candidatura: c, onFechar }) {
         <>
           <Button variante="secundario" onClick={onFechar}>Fechar</Button>
           <Button
-            onClick={() => atualizar.mutate({ id: c.id, status }, { onSuccess: onFechar, onError: (e) => toast.error(e.message) })}
+            onClick={() => atualizar.mutate({ id: c.id, status, avisar }, { onSuccess: onFechar, onError: (e) => toast.error(e.message) })}
             carregando={atualizar.isPending}
           >
             Salvar status
@@ -203,6 +224,20 @@ function DetalheCandidatura({ candidatura: c, onFechar }) {
           <Campo rotulo="Status da candidatura" htmlFor="status-candidatura" ajuda="O candidato acompanha este status na área dele no site.">
             <Select id="status-candidatura" opcoes={opcoesStatus} value={status} onChange={(e) => setStatus(e.target.value)} />
           </Campo>
+          {vaiMudar && (
+            <label className="flex items-start gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                checked={avisar}
+                onChange={(e) => setAvisar(e.target.checked)}
+                className="mt-0.5 size-4 accent-ocre-500"
+              />
+              <span>
+                Avisar o candidato por e-mail
+                <span className="block text-xs text-stone-500">Ele recebe em {c.email} uma mensagem sobre o novo status.</span>
+              </span>
+            </label>
+          )}
         </div>
       )}
     </Modal>

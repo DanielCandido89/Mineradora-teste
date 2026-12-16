@@ -42,14 +42,15 @@ export default function MinhaArea() {
         <Topografia className="text-white/[0.05]" cx={0.9} cy={0.2} />
         <div className="container-site relative">
           <div className="flex flex-wrap items-end justify-between gap-6 pb-10">
-            <div className="flex items-center gap-5">
-              <span className="flex size-16 items-center justify-center rounded-2xl bg-ocre-500 font-display text-2xl font-black text-white" aria-hidden>
+            <div className="flex min-w-0 items-center gap-5">
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-ocre-500 font-display text-2xl font-black text-white" aria-hidden>
                 {conta.nome.split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="tag text-ocre-400">Área do candidato</p>
                 <h1 className="mt-1 text-3xl font-extrabold text-white sm:text-4xl">Olá, {primeiroNome}!</h1>
-                <p className="mt-1 text-sm text-stone-400">{conta.email}</p>
+                {/* break-all: e-mail comprido quebra a linha em vez de vazar da tela do celular */}
+                <p className="mt-1 text-sm break-all text-stone-400">{conta.email}</p>
               </div>
             </div>
             <button type="button" onClick={sair} className="btn btn-contorno text-stone-200">

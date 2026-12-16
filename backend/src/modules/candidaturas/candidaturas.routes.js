@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { STATUS_CANDIDATURA } from '@serra-alta/shared'
+import { env } from '../../config/env.js'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { enviarEmail } from '../../utils/email.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { enviarPdf } from '../../utils/pdf.js'
 import { idParams } from '../../utils/schemas.js'
@@ -38,18 +40,81 @@ router.get('/', validate({ query: filtros }), async (req, res) => {
   )
 })
 
-router.patch(
-  '/:id',
-  validate({ params: idParams, body: z.object({ status: z.enum(Object.keys(STATUS_CANDIDATURA)) }) }),
-  async (req, res) => {
-    const { changes } = await db.run(
-      'UPDATE candidaturas SET status = ?, atualizado_em = agora_local() WHERE id = ?',
-      req.valid.body.status, req.valid.params.id,
-    )
-    if (!changes) throw notFoundError('Candidatura')
-    res.json(await db.get(`${SELECT} WHERE ca.id = ?`, req.valid.params.id))
-  },
-)
+const mudarStatus = z.object({
+  status: z.enum(Object.keys(STATUS_CANDIDATURA)),
+  // O RH pode desmarcar o aviso (ex.: ao corrigir um status escolhido por engano)
+  avisar: z.boolean().default(true),
+})
+
+router.patch('/:id', validate({ params: idParams, body: mudarStatus }), async (req, res) => {
+  const { status, avisar } = req.valid.body
+  const antes = await db.get('SELECT status FROM candidaturas WHERE id = ?', req.valid.params.id)
+  if (!antes) throw notFoundError('Candidatura')
+
+  await db.run(
+    'UPDATE candidaturas SET status = ?, atualizado_em = agora_local() WHERE id = ?',
+    status, req.valid.params.id,
+  )
+  const candidatura = await db.get(`${SELECT} WHERE ca.id = ?`, req.valid.params.id)
+
+  // Só avisa quando o status muda de verdade (salvar de novo o mesmo status não manda e-mail)
+  if (avisar && antes.status !== status) {
+    const email = emailDeStatus(candidatura)
+    // Sem "await": o painel não espera o e-mail sair
+    if (email) enviarEmail(email).catch((erro) => console.error('Falha ao avisar o candidato:', erro))
+  }
+
+  res.json(candidatura)
+})
+
+/**
+ * Monta o e-mail que avisa o candidato sobre o novo status.
+ * Devolve null para "enviada" (é o status inicial: não há novidade para contar).
+ */
+function emailDeStatus({ nome, email, vaga_titulo: vaga, status }) {
+  const primeiroNome = nome.split(' ')[0]
+  const linkArea = `${env.siteUrl}/minha-area`
+
+  const textos = {
+    em_analise: {
+      assunto: `Sua candidatura para ${vaga} está em análise`,
+      corpo:
+        `Nossa equipe de RH começou a analisar a sua candidatura para a vaga de ${vaga}.\n` +
+        'Assim que houver novidade, você recebe outro e-mail.',
+    },
+    entrevista: {
+      assunto: `Convite para entrevista: ${vaga}`,
+      corpo:
+        `Boa notícia! A sua candidatura para a vaga de ${vaga} avançou para a etapa de entrevista.\n` +
+        'Nossa equipe de RH vai entrar em contato pelo telefone ou e-mail do seu cadastro para combinar dia e horário.\n' +
+        'Confira se os seus dados estão atualizados na área do candidato.',
+    },
+    aprovada: {
+      assunto: `Parabéns! Sua candidatura para ${vaga} foi aprovada`,
+      corpo:
+        `Parabéns! A sua candidatura para a vaga de ${vaga} foi aprovada no processo seletivo.\n` +
+        'Nossa equipe de RH vai entrar em contato com os próximos passos da contratação.',
+    },
+    nao_selecionada: {
+      assunto: `Retorno sobre a sua candidatura para ${vaga}`,
+      corpo:
+        `Agradecemos o seu interesse na vaga de ${vaga}. Desta vez, seguimos com outros candidatos.\n` +
+        'Seu currículo continua na nossa base, e novas vagas aparecem sempre no site. Esperamos ver você de novo!',
+    },
+  }
+
+  const texto = textos[status]
+  if (!texto) return null
+
+  return {
+    para: email,
+    assunto: `${texto.assunto} — Serra Alta Mineração`,
+    texto:
+      `Olá, ${primeiroNome}!\n\n${texto.corpo}\n\n` +
+      `Acompanhe todas as suas candidaturas em:\n${linkArea}\n\n` +
+      'Equipe de RH — Serra Alta Mineração',
+  }
+}
 
 router.get('/:id/curriculo', validate({ params: idParams }), async (req, res) => {
   const cv = await db.get(

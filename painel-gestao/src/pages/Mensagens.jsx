@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Briefcase, Mail, MailOpen, Reply, Trash2 } from 'lucide-react'
 import { ASSUNTOS_CONTATO } from '@serra-alta/shared'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { Select } from '../components/ui/Campos'
+import { Busca, Select } from '../components/ui/Campos'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Carregando, Erro, Vazio } from '../components/ui/Estados'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useAcao, useExcluir, useLista } from '../hooks/useRecurso'
-import { dataHora, iniciais } from '../lib/format'
+import { contemTermo, dataHora, iniciais } from '../lib/format'
 
 const RECURSO = '/contatos'
 
@@ -18,7 +18,8 @@ export default function Mensagens() {
   const marcar = useAcao(RECURSO, ({ id, lido }) => ({ caminho: `/${id}/lido`, body: { lido } }))
   const excluir = useExcluir(RECURSO, { mensagem: 'Mensagem excluída' })
 
-  const [filtro, setFiltro] = useState({ situacao: '', assunto: '' })
+  const [filtro, setFiltro] = useState({ situacao: '', assunto: '', busca: '' })
+  const busca = useDeferredValue(filtro.busca) // não trava a digitação
   const [selecionadaId, setSelecionadaId] = useState(null)
   const [excluindo, setExcluindo] = useState(null)
 
@@ -26,10 +27,11 @@ export default function Mensagens() {
     () =>
       (lista.data ?? []).filter(
         (m) =>
+          contemTermo(busca, m.nome, m.email) &&
           (!filtro.assunto || m.assunto === filtro.assunto) &&
           (!filtro.situacao || (filtro.situacao === 'nao_lidas' ? !m.lido : m.lido)),
       ),
-    [lista.data, filtro],
+    [lista.data, filtro.assunto, filtro.situacao, busca],
   )
   const selecionada = (lista.data ?? []).find((m) => m.id === selecionadaId)
   const naoLidas = (lista.data ?? []).filter((m) => !m.lido).length
@@ -46,6 +48,13 @@ export default function Mensagens() {
   return (
     <>
       <PageHeader titulo="Mensagens do site" descricao={`${naoLidas} não lida(s) · enviadas pelo formulário de contato do site institucional`}>
+        <Busca
+          placeholder="Buscar por nome ou e-mail"
+          value={filtro.busca}
+          onChange={(e) => setFiltro((f) => ({ ...f, busca: e.target.value }))}
+          className="w-64"
+          aria-label="Buscar mensagem"
+        />
         <Select
           opcoes={[{ valor: 'nao_lidas', rotulo: 'Não lidas' }, { valor: 'lidas', rotulo: 'Lidas' }]}
           vazio="Todas"

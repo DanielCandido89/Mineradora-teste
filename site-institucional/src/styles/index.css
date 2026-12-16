@@ -62,8 +62,9 @@
   .btn-contorno {
     @apply border border-current hover:bg-white/10;
   }
+  /* No celular a letra é 16px (text-base): com menos que isso, o iPhone dá zoom ao tocar no campo */
   .input {
-    @apply w-full rounded-lg border border-areia-200 bg-white px-4 py-3 text-sm text-pedra-900 placeholder:text-stone-400
+    @apply w-full rounded-lg border border-areia-200 bg-white px-4 py-3 text-base text-pedra-900 placeholder:text-stone-400 sm:text-sm
       transition focus:border-ocre-500 focus:ring-2 focus:ring-ocre-500/20 focus:outline-none;
   }
   .tabular {

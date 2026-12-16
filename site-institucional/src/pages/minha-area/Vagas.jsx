@@ -29,7 +29,7 @@ export default function Vagas() {
   // Vindo de /carreiras ("Candidatar-se"): rola até a vaga escolhida
   useEffect(() => {
     if (!destaque || !vagas.length) return
-    requestAnimationFrame(() => document.getElementById(`vaga-${destaque}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    requestAnimationFrame(() => document.getElementById(`vaga-${destaque}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }, [destaque, vagas.length])
 
   return (

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { ArrowRight, Briefcase, Cog, Mail, Mountain, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowRight, Briefcase, Cog, Mail, Mountain, ShieldAlert, TrendingUp, Users, Wallet } from 'lucide-react'
 import { MINERIOS } from '@serra-alta/shared'
 import { ChartCard, Legenda } from '../components/charts/ChartCard'
 import { ChartTooltip } from '../components/charts/ChartTooltip'
@@ -24,7 +24,7 @@ export default function Dashboard() {
   if (isLoading) return <Carregando />
   if (error) return <Erro erro={error} onTentarNovamente={refetch} />
 
-  const { financeiro, operacoes, pessoas } = data
+  const { financeiro, operacoes, pessoas, site } = data
   const saudacao = new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite'
 
   return (
@@ -101,6 +101,14 @@ export default function Dashboard() {
         {financeiro && <UltimosLancamentos itens={financeiro.ultimosLancamentos} className="xl:col-span-3" />}
         {pessoas && <PessoasPorSetor dados={pessoas.porSetor} className={financeiro ? 'xl:col-span-2' : 'xl:col-span-5'} />}
       </div>
+
+      {/* ---------- Atividade do site ---------- */}
+      {site && (
+        <div className="mt-4 grid gap-4 xl:grid-cols-5">
+          <GraficoAtividadeSite semanas={site.semanas} className="xl:col-span-3" />
+          <PendenciasSite site={site} className="xl:col-span-2" />
+        </div>
+      )}
     </>
   )
 }
@@ -278,6 +286,82 @@ function UltimosLancamentos({ itens, className }) {
             <span className={`tabular shrink-0 text-sm font-semibold ${l.tipo === 'receita' ? 'text-emerald-700' : 'text-stone-700'}`}>
               {l.tipo === 'receita' ? '+' : '−'} {brl(l.valor)}
             </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// "2026-12-14" → "14/12"; a última semana é a atual, ainda em andamento
+const rotuloSemana = (semana, i, total) => (i === total - 1 ? 'Esta semana' : `${semana.slice(8, 10)}/${semana.slice(5, 7)}`)
+
+function GraficoAtividadeSite({ semanas, className }) {
+  // A cor segue o assunto (mensagens sempre azul, candidaturas sempre laranja), mesmo se uma delas faltar
+  const series = [
+    { chave: 'mensagens', nome: 'Mensagens de contato', cor: SERIES[0] },
+    { chave: 'candidaturas', nome: 'Candidaturas', cor: SERIES[1] },
+  ].filter((s) => s.chave in (semanas[0] ?? {}))
+
+  const dados = semanas.map((s, i) => ({ ...s, rotulo: rotuloSemana(s.semana, i, semanas.length) }))
+  const plural = (v) => `${v} ${v === 1 ? 'recebida' : 'recebidas'}`
+
+  return (
+    <ChartCard
+      className={className}
+      titulo="Atividade do site"
+      descricao="Recebidas por semana (de segunda a domingo) · últimas 8 semanas"
+      legenda={series.length > 1 && <Legenda itens={series.map((s) => ({ nome: s.nome, cor: s.cor }))} />}
+      tabela={{
+        colunas: [
+          { titulo: 'Semana', valor: (l) => (l.rotulo === 'Esta semana' ? l.rotulo : `Semana de ${l.rotulo}`) },
+          ...series.map((s) => ({ titulo: s.nome, valor: (l) => numero(l[s.chave]), alinhar: 'right' })),
+        ],
+        linhas: dados,
+      }}
+    >
+      <ResponsiveContainer width="100%" height={260}>
+        <BarChart data={dados} margin={{ top: 16, right: 12, left: 0, bottom: 0 }} barCategoryGap="24%" barGap={2}>
+          <CartesianGrid {...grade} />
+          <XAxis dataKey="rotulo" {...eixo} />
+          <YAxis allowDecimals={false} width={32} {...eixo} />
+          <Tooltip cursor={cursorBarra} content={<ChartTooltip formatarValor={plural} formatarRotulo={(r) => (r === 'Esta semana' ? r : `Semana de ${r}`)} />} />
+          {series.map((s) => (
+            <Bar key={s.chave} dataKey={s.chave} name={s.nome} fill={s.cor} isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  )
+}
+
+function PendenciasSite({ site, className }) {
+  // null = o perfil não tem acesso àquele módulo: o item nem aparece
+  const itens = [
+    { valor: site.mensagensNaoLidas, rotulo: 'Mensagens não lidas', link: '/mensagens', icone: Mail },
+    { valor: site.candidaturasNovas, rotulo: 'Candidaturas aguardando análise', link: '/candidaturas?status=enviada', icone: Briefcase },
+    { valor: site.denunciasAbertas, rotulo: 'Denúncias em aberto', link: '/denuncias', icone: ShieldAlert },
+  ].filter((i) => i.valor !== null)
+
+  return (
+    <section className={`card p-5 ${className}`}>
+      <header className="mb-3">
+        <h2 className="text-base font-semibold">Pendências do site</h2>
+        <p className="text-xs text-stone-500">O que chegou pelo site e ainda espera alguém da equipe</p>
+      </header>
+      <ul className="divide-y divide-stone-100">
+        {itens.map(({ valor, rotulo, link, icone: Icone }) => (
+          <li key={link}>
+            <Link to={link} className="group flex items-center justify-between gap-3 py-3">
+              <span className="flex items-center gap-3 text-sm text-stone-700">
+                <Icone className="size-4 text-stone-400" aria-hidden />
+                {rotulo}
+              </span>
+              <span className="flex items-center gap-2">
+                <span className={`tabular font-display text-2xl font-bold ${valor ? 'text-stone-900' : 'text-stone-300'}`}>{numero(valor)}</span>
+                <ArrowRight className="size-4 text-stone-300 transition group-hover:text-ocre-600" aria-hidden />
+              </span>
+            </Link>
           </li>
         ))}
       </ul>

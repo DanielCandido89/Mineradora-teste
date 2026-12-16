@@ -137,13 +137,52 @@ async function resumoPessoas() {
   }
 }
 
+// Início da semana (segunda-feira) em Brasília
+const SEMANA_ATUAL = `date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo')`
+
+/** O que chegou pelo site: pendências e quantidade por semana (últimas 8 semanas). */
+async function resumoSite(papel) {
+  const veContatos = podeAcessar(papel, 'contatos')
+  const veCandidaturas = podeAcessar(papel, 'candidaturas')
+  const veDenuncias = podeAcessar(papel, 'denuncias')
+
+  // generate_series cria a lista das 8 semanas, mesmo as que não tiveram nada.
+  // contatos.criado_em está em UTC e candidaturas.criado_em em Brasília: por isso a conversão só no primeiro.
+  const semanas = await db.all(
+    `SELECT to_char(s.inicio, 'YYYY-MM-DD') AS semana,
+       (SELECT COUNT(*)::int FROM contatos c
+         WHERE (c.criado_em::timestamp AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo' >= s.inicio
+           AND (c.criado_em::timestamp AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo' < s.inicio + interval '1 week') AS mensagens,
+       (SELECT COUNT(*)::int FROM candidaturas ca
+         WHERE ca.criado_em::timestamp >= s.inicio AND ca.criado_em::timestamp < s.inicio + interval '1 week') AS candidaturas
+     FROM generate_series(${SEMANA_ATUAL} - interval '7 weeks', ${SEMANA_ATUAL}, interval '1 week') AS s(inicio)
+     ORDER BY s.inicio`,
+  )
+
+  const contar = async (sql) => (await db.get(`SELECT COUNT(*)::int AS total FROM ${sql}`)).total
+
+  return {
+    // Cada número só vai para quem pode ver o módulo (denúncias: só o admin)
+    semanas: semanas.map((s) => ({
+      semana: s.semana,
+      ...(veContatos && { mensagens: s.mensagens }),
+      ...(veCandidaturas && { candidaturas: s.candidaturas }),
+    })),
+    mensagensNaoLidas: veContatos ? await contar('contatos WHERE lido = 0') : null,
+    candidaturasNovas: veCandidaturas ? await contar(`candidaturas WHERE status = 'enviada'`) : null,
+    denunciasAbertas: veDenuncias ? await contar(`denuncias WHERE status IN ('recebida', 'em_analise')`) : null,
+  }
+}
+
 /** Monta o dashboard com apenas as seções que o papel do usuário pode ver. */
 export async function montarDashboard(papel) {
   const meses = ultimosMeses(13)
+  const veSite = podeAcessar(papel, 'contatos') || podeAcessar(papel, 'candidaturas')
   return {
     meses,
     financeiro: podeAcessar(papel, 'financeiro') ? await resumoFinanceiro(meses) : null,
     operacoes: podeAcessar(papel, 'producao') ? await resumoOperacoes(meses) : null,
     pessoas: podeAcessar(papel, 'funcionarios') ? await resumoPessoas() : null,
+    site: veSite ? await resumoSite(papel) : null,
   }
 }

@@ -55,5 +55,14 @@ export function intervaloMes(deslocamento = 0) {
   }
 }
 
+/** Deixa o texto em minúsculas e sem acentos, para a busca achar "João" digitando "joao". */
+export const semAcento = (texto = '') => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/** O termo digitado aparece em algum dos textos? (Termo vazio = tudo aparece.) */
+export const contemTermo = (termo, ...textos) => {
+  const t = semAcento(termo.trim())
+  return !t || textos.some((texto) => semAcento(texto ?? '').includes(t))
+}
+
 export const iniciais = (nome = '') =>
   nome.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('')

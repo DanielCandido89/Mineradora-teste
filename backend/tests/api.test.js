@@ -51,6 +51,22 @@ describe('autenticação', () => {
     assert.equal(res.body.financeiro, null)
     assert.ok(res.body.pessoas)
   })
+
+  test('atividade do site: 8 semanas, e denúncias só para o admin', async () => {
+    const rh = (await request(app).get('/api/dashboard').set('Authorization', `Bearer ${tokenRh}`)).body.site
+    assert.equal(rh.semanas.length, 8)
+    assert.equal(typeof rh.semanas[0].mensagens, 'number')
+    assert.equal(typeof rh.candidaturasNovas, 'number')
+    assert.equal(rh.denunciasAbertas, null)
+
+    const admin = (await request(app).get('/api/dashboard').set('Authorization', `Bearer ${tokenAdmin}`)).body.site
+    assert.equal(typeof admin.denunciasAbertas, 'number')
+
+    // Financeiro não vê nada do site
+    const financeiro = await login('financeiro@serraalta.com')
+    const semSite = await request(app).get('/api/dashboard').set('Authorization', `Bearer ${financeiro}`)
+    assert.equal(semSite.body.site, null)
+  })
 })
 
 describe('funcionários', () => {
@@ -264,9 +280,25 @@ describe('área do candidato', () => {
     assert.equal(pdf.status, 200)
     assert.equal(pdf.headers['content-type'], 'application/pdf')
 
-    await request(app).patch(`/api/candidaturas/${minha.id}`).set('Authorization', `Bearer ${tokenRh}`).send({ status: 'entrevista' })
+    const emailsAntes = caixaDeTeste.length
+    const mudar = (corpo) => request(app).patch(`/api/candidaturas/${minha.id}`).set('Authorization', `Bearer ${tokenRh}`).send(corpo)
+
+    await mudar({ status: 'entrevista' })
     const minhas = await comConta(request(app).get('/api/public/conta/me/candidaturas'))
     assert.equal(minhas.body.find((c) => c.id === minha.id).status, 'entrevista')
+
+    // O candidato recebe um e-mail avisando da entrevista, com o link da área dele
+    assert.equal(caixaDeTeste.length, emailsAntes + 1)
+    const aviso = caixaDeTeste.at(-1)
+    assert.equal(aviso.para, 'pessoa@exemplo.com')
+    assert.match(aviso.assunto, /entrevista/i)
+    assert.match(aviso.texto, /localhost:5173\/minha-area/)
+
+    // Salvar o mesmo status de novo, ou desmarcar o aviso, não manda e-mail
+    await mudar({ status: 'entrevista' })
+    await mudar({ status: 'em_analise', avisar: false })
+    await mudar({ status: 'entrevista', avisar: false })
+    assert.equal(caixaDeTeste.length, emailsAntes + 1)
 
     // Já avançou: não dá mais para desistir
     const desistir = await comConta(request(app).delete(`/api/public/conta/me/candidaturas/${minha.id}`))

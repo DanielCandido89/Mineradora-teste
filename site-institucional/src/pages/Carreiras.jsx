@@ -21,7 +21,7 @@ export default function Carreiras() {
     const id = Number(hash.replace('#vaga-', ''))
     if (!id || !vagas.length) return
     setAberta(id)
-    requestAnimationFrame(() => document.getElementById(`vaga-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    requestAnimationFrame(() => document.getElementById(`vaga-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }, [hash, vagas.length])
 
   const setores = useMemo(() => [...new Set(vagas.map((v) => v.setor))].sort(), [vagas])
@@ -58,7 +58,7 @@ export default function Carreiras() {
             {filtradas.map((v) => {
               const expandida = aberta === v.id
               return (
-                <li key={v.id} id={`vaga-${v.id}`} className={clsx('rounded-2xl border bg-white transition', expandida ? 'border-ocre-300 shadow-lg shadow-ocre-900/5' : 'border-areia-200')}>
+                <li key={v.id} id={`vaga-${v.id}`} className={clsx('scroll-mt-28 rounded-2xl border bg-white transition', expandida ? 'border-ocre-300 shadow-lg shadow-ocre-900/5' : 'border-areia-200')}>
                   <button
                     type="button"
                     onClick={() => setAberta(expandida ? null : v.id)}
