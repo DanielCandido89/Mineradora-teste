@@ -69,6 +69,85 @@ describe('autenticação', () => {
   })
 })
 
+describe('usuários do painel e perfil gerente', () => {
+  const comAdmin = (req) => req.set('Authorization', `Bearer ${tokenAdmin}`)
+  /** Tira o token do link do último e-mail enviado para esse endereço. */
+  const tokenDoConvite = (para) => caixaDeTeste.findLast((e) => e.para === para)?.texto.match(/token=([\w-]+)/)?.[1]
+
+  test('gerente vê tudo, menos denúncias e usuários', async () => {
+    const gerente = await login('gerente@serraalta.com')
+    const auth = { Authorization: `Bearer ${gerente}` }
+    for (const rota of ['/api/lancamentos', '/api/producao', '/api/funcionarios', '/api/candidaturas', '/api/contatos']) {
+      assert.equal((await request(app).get(rota).set(auth)).status, 200, rota)
+    }
+    assert.equal((await request(app).get('/api/denuncias').set(auth)).status, 403)
+    assert.equal((await request(app).get('/api/usuarios').set(auth)).status, 403)
+  })
+
+  test('só o admin gerencia usuários', async () => {
+    const res = await request(app).post('/api/usuarios').set('Authorization', `Bearer ${tokenRh}`)
+      .send({ nome: 'Tentativa Indevida', email: 'x@serraalta.com', papel: 'admin' })
+    assert.equal(res.status, 403)
+  })
+
+  test('admin cria usuário, que recebe convite e cria a própria senha', async () => {
+    const criado = await comAdmin(request(app).post('/api/usuarios'))
+      .send({ nome: 'Nova Pessoa', email: 'Nova@SerraAlta.com', papel: 'financeiro' })
+    assert.equal(criado.status, 201)
+    assert.equal(criado.body.email, 'nova@serraalta.com')
+    assert.equal(criado.body.senha_hash, undefined)
+
+    const repetido = await comAdmin(request(app).post('/api/usuarios'))
+      .send({ nome: 'Outra Pessoa', email: 'nova@serraalta.com', papel: 'rh' })
+    assert.equal(repetido.status, 409)
+
+    // Antes de criar a senha, não consegue entrar com nenhuma senha
+    const semSenha = await request(app).post('/api/auth/login').send({ email: 'nova@serraalta.com', senha: 'serra123' })
+    assert.equal(semSenha.status, 401)
+
+    const token = tokenDoConvite('nova@serraalta.com')
+    assert.match(caixaDeTeste.at(-1).texto, /Financeiro/)
+    const senha = await request(app).post('/api/auth/redefinir-senha').send({ token, senha: 'MinhaSenha2026' })
+    assert.equal(senha.status, 200)
+
+    const entrou = await request(app).post('/api/auth/login').send({ email: 'nova@serraalta.com', senha: 'MinhaSenha2026' })
+    assert.equal(entrou.status, 200)
+    assert.equal(entrou.body.usuario.papel, 'financeiro')
+  })
+
+  test('desativar ou trocar o perfil vale na hora, mesmo para quem já está logado', async () => {
+    const { body: lista } = await comAdmin(request(app).get('/api/usuarios'))
+    const pessoa = lista.find((u) => u.email === 'nova@serraalta.com')
+    const tokenPessoa = (await request(app).post('/api/auth/login').send({ email: 'nova@serraalta.com', senha: 'MinhaSenha2026' })).body.token
+    const auth = { Authorization: `Bearer ${tokenPessoa}` }
+
+    // Vira RH: o mesmo token perde o financeiro e ganha funcionários
+    await comAdmin(request(app).put(`/api/usuarios/${pessoa.id}`)).send({ nome: pessoa.nome, papel: 'rh', ativo: true })
+    assert.equal((await request(app).get('/api/lancamentos').set(auth)).status, 403)
+    assert.equal((await request(app).get('/api/funcionarios').set(auth)).status, 200)
+
+    // Desativada: o token deixa de valer, o login é recusado e o "Esqueceu a senha?" não manda nada
+    await comAdmin(request(app).put(`/api/usuarios/${pessoa.id}`)).send({ nome: pessoa.nome, papel: 'rh', ativo: false })
+    assert.equal((await request(app).get('/api/funcionarios').set(auth)).status, 401)
+    const login2 = await request(app).post('/api/auth/login').send({ email: 'nova@serraalta.com', senha: 'MinhaSenha2026' })
+    assert.equal(login2.status, 403)
+    const antes = caixaDeTeste.length
+    await request(app).post('/api/auth/esqueci-senha').send({ email: 'nova@serraalta.com' })
+    assert.equal(caixaDeTeste.length, antes)
+    const convite = await comAdmin(request(app).post(`/api/usuarios/${pessoa.id}/convite`))
+    assert.equal(convite.status, 400)
+  })
+
+  test('admin não tira o próprio acesso', async () => {
+    const { body: lista } = await comAdmin(request(app).get('/api/usuarios'))
+    const admin = lista.find((u) => u.email === 'admin@serraalta.com')
+    const rebaixar = await comAdmin(request(app).put(`/api/usuarios/${admin.id}`)).send({ nome: admin.nome, papel: 'rh', ativo: true })
+    assert.equal(rebaixar.status, 400)
+    const desativar = await comAdmin(request(app).put(`/api/usuarios/${admin.id}`)).send({ nome: admin.nome, papel: 'admin', ativo: false })
+    assert.equal(desativar.status, 400)
+  })
+})
+
 describe('funcionários', () => {
   test('cria, edita e remove', async () => {
     const auth = { Authorization: `Bearer ${tokenAdmin}` }

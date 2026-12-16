@@ -14,22 +14,35 @@ export const EMPRESA = {
 // Papéis de acesso ao painel e o que cada um pode ver
 export const PAPEIS = {
   admin: 'Administrador',
+  gerente: 'Gerente',
   rh: 'Recursos Humanos',
   financeiro: 'Financeiro',
   operacoes: 'Operações',
 }
 
+// O que cada perfil vê (aparece como ajuda na tela de Usuários)
+export const DESCRICAO_PAPEIS = {
+  admin: 'Tudo, inclusive denúncias e o cadastro de usuários.',
+  gerente: 'Todos os módulos, menos denúncias e usuários.',
+  rh: 'Visão geral, funcionários, vagas, candidaturas e mensagens.',
+  financeiro: 'Visão geral e financeiro.',
+  operacoes: 'Visão geral, produção e equipamentos.',
+}
+
 export const PERMISSOES = {
-  dashboard: ['admin', 'financeiro', 'operacoes', 'rh'],
-  funcionarios: ['admin', 'rh'],
-  financeiro: ['admin', 'financeiro'],
-  producao: ['admin', 'operacoes'],
-  equipamentos: ['admin', 'operacoes'],
-  vagas: ['admin', 'rh'],
-  contatos: ['admin', 'rh'],
-  // Denúncias são sigilosas: só a administração (comitê de ética) acessa
+  dashboard: ['admin', 'gerente', 'financeiro', 'operacoes', 'rh'],
+  funcionarios: ['admin', 'gerente', 'rh'],
+  financeiro: ['admin', 'gerente', 'financeiro'],
+  producao: ['admin', 'gerente', 'operacoes'],
+  equipamentos: ['admin', 'gerente', 'operacoes'],
+  vagas: ['admin', 'gerente', 'rh'],
+  contatos: ['admin', 'gerente', 'rh'],
+  // Denúncias são sigilosas: só a administração (comitê de ética) acessa.
+  // O gerente fica de fora porque uma denúncia pode ser justamente sobre a chefia.
   denuncias: ['admin'],
-  candidaturas: ['admin', 'rh'],
+  candidaturas: ['admin', 'gerente', 'rh'],
+  // Criar logins e mudar perfis: só o admin (senão alguém poderia se promover a admin)
+  usuarios: ['admin'],
 }
 
 export const MINERIOS = {

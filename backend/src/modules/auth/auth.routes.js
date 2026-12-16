@@ -35,6 +35,8 @@ router.post('/login', limitarLogin, validate({ body: loginSchema }), async (req,
   if (!usuario || !bcrypt.compareSync(senha, usuario.senha_hash)) {
     throw new HttpError(401, 'E-mail ou senha incorretos')
   }
+  // Só avisa da desativação depois da senha certa (não revela nada a quem está chutando)
+  if (!usuario.ativo) throw new HttpError(403, 'Seu acesso foi desativado. Fale com o administrador.')
 
   const token = jwt.sign({ sub: usuario.id, nome: usuario.nome, papel: usuario.papel }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,

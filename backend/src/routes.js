@@ -13,6 +13,7 @@ import funcionariosRoutes from './modules/funcionarios/funcionarios.routes.js'
 import producaoRoutes from './modules/producao/producao.routes.js'
 import publicoRoutes from './modules/publico/publico.routes.js'
 import unidadesRoutes from './modules/unidades/unidades.routes.js'
+import usuariosRoutes from './modules/usuarios/usuarios.routes.js'
 import vagasRoutes from './modules/vagas/vagas.routes.js'
 
 const router = Router()
@@ -36,5 +37,6 @@ router.use('/vagas', authorize('vagas'), vagasRoutes)
 router.use('/contatos', authorize('contatos'), contatosRoutes)
 router.use('/denuncias', authorize('denuncias'), denunciasRoutes)
 router.use('/candidaturas', authorize('candidaturas'), candidaturasRoutes)
+router.use('/usuarios', authorize('usuarios'), usuariosRoutes)
 
 export default router

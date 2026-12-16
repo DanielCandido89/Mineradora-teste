@@ -9,6 +9,7 @@ import { api } from '../lib/api'
 export default function RedefinirSenha() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
+  const convite = params.get('convite') === '1' // veio do convite de usuário novo
   const [senha, setSenha] = useState('')
   const [confirmar, setConfirmar] = useState('')
   const [erro, setErro] = useState(token ? '' : 'Link incompleto. Abra o link exatamente como veio no e-mail.')
@@ -36,7 +37,7 @@ export default function RedefinirSenha() {
   if (feito) {
     return (
       <TelaAcesso>
-        <h2 className="text-2xl font-bold">Senha alterada</h2>
+        <h2 className="text-2xl font-bold">{convite ? 'Senha criada' : 'Senha alterada'}</h2>
         <div className="mt-6 flex gap-3 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
           <CircleCheck className="size-5 shrink-0" aria-hidden />
           <p>{feito}</p>
@@ -50,7 +51,7 @@ export default function RedefinirSenha() {
 
   return (
     <TelaAcesso>
-      <h2 className="text-2xl font-bold">Criar senha nova</h2>
+      <h2 className="text-2xl font-bold">{convite ? 'Boas-vindas! Crie sua senha' : 'Criar senha nova'}</h2>
       <p className="mt-1 text-sm text-stone-500">Pelo menos 8 caracteres, misturando letras e números.</p>
 
       <form onSubmit={enviar} className="mt-8 space-y-4">
@@ -69,7 +70,7 @@ export default function RedefinirSenha() {
           </div>
         )}
         <Button type="submit" icone={KeyRound} carregando={enviando} disabled={!token} className="w-full justify-center">
-          Salvar senha nova
+          {convite ? 'Criar senha' : 'Salvar senha nova'}
         </Button>
       </form>
 

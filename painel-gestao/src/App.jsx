@@ -15,6 +15,7 @@ const Vagas = lazy(() => import('./pages/Vagas'))
 const Mensagens = lazy(() => import('./pages/Mensagens'))
 const Denuncias = lazy(() => import('./pages/Denuncias'))
 const Candidaturas = lazy(() => import('./pages/Candidaturas'))
+const Usuarios = lazy(() => import('./pages/Usuarios'))
 const NaoEncontrada = lazy(() => import('./pages/NaoEncontrada'))
 const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha'))
 const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'))
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="mensagens" element={protegida('contatos', Mensagens)} />
         <Route path="candidaturas" element={protegida('candidaturas', Candidaturas)} />
         <Route path="denuncias" element={protegida('denuncias', Denuncias)} />
+        <Route path="usuarios" element={protegida('usuarios', Usuarios)} />
         <Route path="*" element={protegida(null, NaoEncontrada)} />
       </Route>
     </Routes>

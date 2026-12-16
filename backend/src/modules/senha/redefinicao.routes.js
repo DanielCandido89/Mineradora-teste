@@ -24,9 +24,10 @@ import { emailSchema, senhaNova } from '../../utils/schemas.js'
 
 const VALIDADE_MINUTOS = 30
 
+// "ativos": usuário desativado do painel não pode pedir nem usar link de senha
 const TIPOS = {
-  usuario: { tabela: 'usuarios', link: () => `${env.painelUrl}/redefinir-senha`, onde: 'no painel de gestão' },
-  conta: { tabela: 'contas', link: () => `${env.siteUrl}/redefinir-senha`, onde: 'na área do candidato' },
+  usuario: { tabela: 'usuarios', ativos: 'AND ativo = 1', link: () => `${env.painelUrl}/redefinir-senha`, onde: 'no painel de gestão' },
+  conta: { tabela: 'contas', ativos: '', link: () => `${env.siteUrl}/redefinir-senha`, onde: 'na área do candidato' },
 }
 
 const MENSAGEM_PEDIDO =
@@ -45,9 +46,31 @@ const redefinirSchema = z.object({
 const limitar = (limit, erro) =>
   rateLimit({ windowMs: 15 * 60 * 1000, limit, skip: () => env.isTest, message: { erro } })
 
+/**
+ * Cria um link de uso único para a pessoa definir a senha e devolve o endereço completo.
+ * Usado pelo "Esqueceu a senha?" (30 minutos) e pelo convite de usuário novo do painel (48 horas).
+ * Cancela qualquer link anterior da mesma pessoa.
+ */
+export async function criarLinkDeSenha(tipo, donoId, minutos = VALIDADE_MINUTOS) {
+  const token = randomBytes(32).toString('base64url')
+  const expira = new Date(Date.now() + minutos * 60 * 1000).toISOString()
+
+  await transaction(async () => {
+    // Limpa pedidos vencidos de todo mundo e os pedidos anteriores desta pessoa
+    await db.run('DELETE FROM redefinicoes_senha WHERE expira_em < ?', agora())
+    await db.run('DELETE FROM redefinicoes_senha WHERE tipo = ? AND dono_id = ?', tipo, donoId)
+    await db.run(
+      'INSERT INTO redefinicoes_senha (tipo, dono_id, token_hash, expira_em) VALUES (?, ?, ?, ?)',
+      tipo, donoId, hash(token), expira,
+    )
+  })
+
+  return `${TIPOS[tipo].link()}?token=${token}`
+}
+
 /** Cria o router de redefinição de senha para o painel ("usuario") ou para o site ("conta"). */
 export function rotasDeRedefinicao(tipo) {
-  const { tabela, link, onde } = TIPOS[tipo]
+  const { tabela, ativos, onde } = TIPOS[tipo]
   const router = Router()
 
   router.post(
@@ -55,22 +78,10 @@ export function rotasDeRedefinicao(tipo) {
     limitar(5, 'Muitos pedidos de troca de senha. Aguarde alguns minutos.'),
     validate({ body: esqueciSchema }),
     async (req, res) => {
-      const dono = await db.get(`SELECT id, nome, email FROM ${tabela} WHERE email = ?`, req.valid.body.email)
+      const dono = await db.get(`SELECT id, nome, email FROM ${tabela} WHERE email = ? ${ativos}`, req.valid.body.email)
 
       if (dono) {
-        const token = randomBytes(32).toString('base64url')
-        const expira = new Date(Date.now() + VALIDADE_MINUTOS * 60 * 1000).toISOString()
-
-        await transaction(async () => {
-          // Limpa pedidos vencidos de todo mundo e os pedidos anteriores desta pessoa
-          await db.run('DELETE FROM redefinicoes_senha WHERE expira_em < ?', agora())
-          await db.run('DELETE FROM redefinicoes_senha WHERE tipo = ? AND dono_id = ?', tipo, dono.id)
-          await db.run(
-            'INSERT INTO redefinicoes_senha (tipo, dono_id, token_hash, expira_em) VALUES (?, ?, ?, ?)',
-            tipo, dono.id, hash(token), expira,
-          )
-        })
-
+        const link = await criarLinkDeSenha(tipo, dono.id)
         const primeiroNome = dono.nome.split(' ')[0]
         // Sem "await": a resposta não espera o e-mail sair (e não fica mais lenta quando o e-mail existe)
         enviarEmail({
@@ -80,7 +91,7 @@ export function rotasDeRedefinicao(tipo) {
             `Olá, ${primeiroNome}!\n\n` +
             `Recebemos um pedido para trocar a sua senha ${onde} da Serra Alta Mineração.\n` +
             `Para criar uma senha nova, abra o link abaixo. Ele vale por ${VALIDADE_MINUTOS} minutos e funciona uma vez só:\n\n` +
-            `${link()}?token=${token}\n\n` +
+            `${link}\n\n` +
             'Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma.',
         }).catch((erro) => console.error('Falha ao enviar e-mail de troca de senha:', erro))
       }
@@ -105,8 +116,8 @@ export function rotasDeRedefinicao(tipo) {
         )
         if (!pedido || pedido.usado_em || pedido.expira_em < agora()) throw new HttpError(400, LINK_INVALIDO)
 
-        const { changes } = await db.run(`UPDATE ${tabela} SET senha_hash = ? WHERE id = ?`, novoHash, pedido.dono_id)
-        if (!changes) throw new HttpError(400, LINK_INVALIDO) // a conta foi apagada depois do pedido
+        const { changes } = await db.run(`UPDATE ${tabela} SET senha_hash = ? WHERE id = ? ${ativos}`, novoHash, pedido.dono_id)
+        if (!changes) throw new HttpError(400, LINK_INVALIDO) // a conta foi apagada (ou desativada) depois do pedido
 
         await db.run('UPDATE redefinicoes_senha SET usado_em = ? WHERE id = ?', agora(), pedido.id)
       })

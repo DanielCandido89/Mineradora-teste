@@ -41,7 +41,8 @@ O banco é **PostgreSQL**:
 
 | E-mail | Perfil | Vê |
 |---|---|---|
-| admin@serraalta.com | Administrador | tudo (inclusive denúncias, que só o admin vê) |
+| admin@serraalta.com | Administrador | tudo (inclusive denúncias e usuários, que só o admin vê) |
+| gerente@serraalta.com | Gerente | todos os módulos, menos denúncias e usuários |
 | financeiro@serraalta.com | Financeiro | visão geral, financeiro |
 | operacoes@serraalta.com | Operações | visão geral, produção, equipamentos |
 | rh@serraalta.com | RH | visão geral, funcionários, vagas, candidaturas, mensagens |
@@ -83,6 +84,8 @@ npm run trocar-senhas  # troca as senhas das contas de demonstração no banco d
   (Enviada → Em análise → Entrevista → Resultado). O RH muda o status e baixa o currículo no módulo **Candidaturas** do painel.
 - Denúncias **identificadas** feitas com login aparecem em "Minhas denúncias". As **anônimas** nunca são ligadas à conta.
 - As contas do site usam outra chave de token: um login do site não abre o painel, e vice-versa.
+- **Usuários do painel** (só o admin): cria o login com nome, e-mail e perfil, e a pessoa recebe um convite por e-mail
+  para criar a própria senha. Quem sai é desativado (não apagado) e perde o acesso na hora, mesmo se estiver logado.
 - Cada perfil só recebe da API os dados que tem permissão para ver.
 
 ## Tecnologias

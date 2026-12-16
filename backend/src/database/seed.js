@@ -36,6 +36,7 @@ const UNIDADES = [
 
 const USUARIOS = [
   { nome: 'Administrador', email: 'admin@serraalta.com', papel: 'admin' },
+  { nome: 'Marcos Vieira', email: 'gerente@serraalta.com', papel: 'gerente' },
   { nome: 'Luciana Ramos', email: 'rh@serraalta.com', papel: 'rh' },
   { nome: 'Paulo Henrique', email: 'financeiro@serraalta.com', papel: 'financeiro' },
   { nome: 'Juliana Prado', email: 'operacoes@serraalta.com', papel: 'operacoes' },

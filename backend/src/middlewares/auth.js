@@ -1,18 +1,29 @@
 import jwt from 'jsonwebtoken'
 import { PERMISSOES } from '@serra-alta/shared'
 import { env } from '../config/env.js'
+import { db } from '../database/connection.js'
 import { HttpError } from '../utils/httpError.js'
 
-/** Exige um token JWT válido no cabeçalho "Authorization: Bearer <token>". */
-export function authenticate(req, _res, next) {
+/**
+ * Exige um token JWT válido no cabeçalho "Authorization: Bearer <token>".
+ * Também confere no banco, a cada pedido, se o usuário ainda existe e está ativo, e usa o
+ * perfil ATUAL dele: desativar alguém ou trocar o perfil vale na hora, sem esperar o token vencer.
+ */
+export async function authenticate(req, _res, next) {
   const cabecalho = req.headers.authorization ?? ''
   if (!cabecalho.startsWith('Bearer ')) throw new HttpError(401, 'Faça login para continuar')
 
+  let dados
   try {
-    req.user = jwt.verify(cabecalho.slice(7), env.jwtSecret)
+    dados = jwt.verify(cabecalho.slice(7), env.jwtSecret)
   } catch {
     throw new HttpError(401, 'Sessão expirada ou inválida. Entre novamente.')
   }
+
+  const usuario = await db.get('SELECT id, nome, papel, ativo FROM usuarios WHERE id = ?', dados.sub)
+  if (!usuario || !usuario.ativo) throw new HttpError(401, 'Seu acesso foi desativado. Fale com o administrador.')
+
+  req.user = { sub: usuario.id, nome: usuario.nome, papel: usuario.papel }
   next()
 }
 
