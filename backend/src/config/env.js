@@ -28,5 +28,9 @@ export const env = {
   // Endereços usados para montar o link de "Esqueceu a senha?" que vai no e-mail
   siteUrl: (process.env.SITE_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
   painelUrl: (process.env.PAINEL_URL ?? 'http://localhost:5174').replace(/\/$/, ''),
+  // Envio de e-mails pelo Brevo. Sem a chave, o e-mail só aparece no terminal (modo de teste).
+  brevoApiKey: process.env.BREVO_API_KEY || null,
+  emailRemetente: process.env.EMAIL_REMETENTE || null,
+  emailRemetenteNome: process.env.EMAIL_REMETENTE_NOME || 'Serra Alta Mineração',
   isTest: process.env.NODE_ENV === 'test',
 }
