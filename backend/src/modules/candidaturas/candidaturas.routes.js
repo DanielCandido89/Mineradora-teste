@@ -4,6 +4,7 @@ import { STATUS_CANDIDATURA } from '@serra-alta/shared'
 import { env } from '../../config/env.js'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { enviarEmail } from '../../utils/email.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { enviarPdf } from '../../utils/pdf.js'
@@ -58,10 +59,18 @@ router.patch('/:id', validate({ params: idParams, body: mudarStatus }), async (r
   const candidatura = await db.get(`${SELECT} WHERE ca.id = ?`, req.valid.params.id)
 
   // Só avisa quando o status muda de verdade (salvar de novo o mesmo status não manda e-mail)
-  if (avisar && antes.status !== status) {
-    const email = emailDeStatus(candidatura)
+  if (antes.status !== status) {
+    const email = avisar ? emailDeStatus(candidatura) : null
     // Sem "await": o painel não espera o e-mail sair
     if (email) enviarEmail(email).catch((erro) => console.error('Falha ao avisar o candidato:', erro))
+
+    await registrarAtividade(req, {
+      modulo: 'candidaturas', acao: 'editou', itemId: candidatura.id,
+      descricao:
+        `Mudou a candidatura de ${candidatura.nome} (${candidatura.vaga_titulo}) de ` +
+        `${STATUS_CANDIDATURA[antes.status]} para ${STATUS_CANDIDATURA[status]}` +
+        (email ? '; candidato avisado por e-mail' : ''),
+    })
   }
 
   res.json(candidatura)

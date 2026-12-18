@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { dataBR, registrarAtividade } from '../../utils/atividades.js'
 import { hojeISO, somarDias } from '../../utils/dates.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { createRepository } from '../../utils/repository.js'
@@ -20,6 +21,12 @@ const producaoSchema = z.object({
 
 const SELECT = `SELECT p.*, u.nome AS unidade_nome, u.minerio
   FROM producao p JOIN unidades u ON u.id = p.unidade_id`
+
+// Histórico de atividades: "1.250 t (Mina Serra Alta, 04/12/2026)"
+const toneladasFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+const nomeDe = (p) => `${toneladasFmt.format(p.toneladas)} t (${p.unidade_nome}, ${dataBR(p.data)})`
+const registrar = (req, acao, p, descricao) =>
+  registrarAtividade(req, { modulo: 'producao', acao, descricao, itemId: p.id })
 
 const buscar = async (id) => {
   const p = await db.get(`${SELECT} WHERE p.id = ?`, id)
@@ -54,17 +61,24 @@ router.get('/mensal', async (_req, res) => {
 
 router.post('/', validate({ body: producaoSchema }), async (req, res) => {
   const id = await repo.insert(req.valid.body)
-  res.status(201).json(await buscar(id))
+  const criado = await buscar(id)
+  await registrar(req, 'criou', criado, `Registrou produção de ${nomeDe(criado)}`)
+  res.status(201).json(criado)
 })
 
 router.put('/:id', validate({ params: idParams, body: producaoSchema }), async (req, res) => {
-  await buscar(req.valid.params.id)
+  const atual = await buscar(req.valid.params.id)
   await repo.update(req.valid.params.id, req.valid.body)
-  res.json(await buscar(req.valid.params.id))
+  const salvo = await buscar(req.valid.params.id)
+  const antes = atual.toneladas !== salvo.toneladas ? `; antes eram ${toneladasFmt.format(atual.toneladas)} t` : ''
+  await registrar(req, 'editou', salvo, `Editou a produção para ${nomeDe(salvo)}${antes}`)
+  res.json(salvo)
 })
 
 router.delete('/:id', validate({ params: idParams }), async (req, res) => {
-  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Registro de produção')
+  const atual = await buscar(req.valid.params.id) // guarda os dados antes de apagar, para o histórico
+  await repo.remove(atual.id)
+  await registrar(req, 'excluiu', atual, `Excluiu a produção de ${nomeDe(atual)}`)
   res.status(204).end()
 })
 

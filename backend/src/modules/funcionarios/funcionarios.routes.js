@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { STATUS_FUNCIONARIO } from '@serra-alta/shared'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { brl, registrarAtividade } from '../../utils/atividades.js'
 import { enviarCsv, toCsv } from '../../utils/csv.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { createRepository } from '../../utils/repository.js'
@@ -15,6 +16,22 @@ const repo = createRepository('funcionarios', [
 
 const SELECT = `SELECT f.*, u.nome AS unidade_nome
   FROM funcionarios f LEFT JOIN unidades u ON u.id = f.unidade_id`
+
+// Histórico de atividades: "João Silva (SA00012)"
+const nomeDe = (f) => `${f.nome} (${f.matricula})`
+const registrar = (req, acao, f, descricao) =>
+  registrarAtividade(req, { modulo: 'funcionarios', acao, descricao, itemId: f.id })
+
+/** O que mudou de importante numa edição: "; status: Ativo → Férias; salário: R$ 3.000,00 → R$ 3.500,00" */
+function mudancas(antes, depois) {
+  const partes = []
+  if (antes.status !== depois.status) {
+    partes.push(`status: ${STATUS_FUNCIONARIO[antes.status]} → ${STATUS_FUNCIONARIO[depois.status]}`)
+  }
+  if (antes.salario !== depois.salario) partes.push(`salário: ${brl(antes.salario)} → ${brl(depois.salario)}`)
+  if (antes.cargo !== depois.cargo) partes.push(`cargo: ${antes.cargo} → ${depois.cargo}`)
+  return partes.length ? `; ${partes.join('; ')}` : ''
+}
 
 const buscar = async (id) => {
   const f = await db.get(`${SELECT} WHERE f.id = ?`, id)
@@ -55,17 +72,23 @@ router.get('/:id', validate({ params: idParams }), async (req, res) => {
 
 router.post('/', validate({ body: funcionarioSchema }), async (req, res) => {
   const id = await repo.insert({ ...req.valid.body, matricula: await proximaMatricula() })
-  res.status(201).json(await buscar(id))
+  const criado = await buscar(id)
+  await registrar(req, 'criou', criado, `Cadastrou o funcionário ${nomeDe(criado)}`)
+  res.status(201).json(criado)
 })
 
 router.put('/:id', validate({ params: idParams, body: funcionarioSchema }), async (req, res) => {
   const atual = await buscar(req.valid.params.id)
   await repo.update(atual.id, { ...req.valid.body, matricula: atual.matricula })
-  res.json(await buscar(atual.id))
+  const salvo = await buscar(atual.id)
+  await registrar(req, 'editou', salvo, `Editou o funcionário ${nomeDe(salvo)}${mudancas(atual, salvo)}`)
+  res.json(salvo)
 })
 
 router.delete('/:id', validate({ params: idParams }), async (req, res) => {
-  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Funcionário')
+  const atual = await buscar(req.valid.params.id) // guarda o nome antes de apagar, para o histórico
+  await repo.remove(atual.id)
+  await registrar(req, 'excluiu', atual, `Excluiu o funcionário ${nomeDe(atual)}`)
   res.status(204).end()
 })
 

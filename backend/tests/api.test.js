@@ -482,3 +482,56 @@ describe('esqueceu a senha', () => {
     assert.equal(res.status, 400)
   })
 })
+
+describe('histórico de atividades', () => {
+  const comAdmin = (req) => req.set('Authorization', `Bearer ${tokenAdmin}`)
+  const historico = async (query = '') => (await comAdmin(request(app).get(`/api/atividades${query}`))).body
+
+  test('só o admin vê o histórico', async () => {
+    const res = await request(app).get('/api/atividades').set('Authorization', `Bearer ${tokenRh}`)
+    assert.equal(res.status, 403)
+    const gerente = await login('gerente@serraalta.com')
+    assert.equal((await request(app).get('/api/atividades').set('Authorization', `Bearer ${gerente}`)).status, 403)
+  })
+
+  test('o login fica registrado', async () => {
+    const entradas = await historico('?modulo=acesso')
+    assert.ok(entradas.some((a) => a.descricao === 'Entrou no painel' && a.usuario_nome))
+  })
+
+  test('cadastrar e excluir ficam registrados com quem fez', async () => {
+    const criado = await comAdmin(request(app).post('/api/equipamentos'))
+      .send({ codigo: 'TST-99', nome: 'Escavadeira de teste', tipo: 'Escavadeira', status: 'operando' })
+    assert.equal(criado.status, 201)
+    assert.equal((await comAdmin(request(app).delete(`/api/equipamentos/${criado.body.id}`))).status, 204)
+
+    const lista = await historico('?modulo=equipamentos')
+    const [excluiu, cadastrou] = lista // mais recente primeiro
+    assert.equal(excluiu.descricao, 'Excluiu o equipamento TST-99 (Escavadeira de teste)')
+    assert.equal(cadastrou.descricao, 'Cadastrou o equipamento TST-99 (Escavadeira de teste)')
+    assert.equal(excluiu.item_id, criado.body.id)
+    const { body: eu } = await comAdmin(request(app).get('/api/auth/me'))
+    assert.equal(excluiu.usuario_id, eu.id)
+    assert.equal(excluiu.usuario_nome, eu.nome)
+  })
+
+  test('busca e exportação em CSV', async () => {
+    const achados = await historico('?busca=tst-99')
+    assert.equal(achados.length, 2)
+    const csv = await comAdmin(request(app).get('/api/atividades/export.csv?modulo=equipamentos'))
+    assert.equal(csv.status, 200)
+    assert.match(csv.text, /Excluiu o equipamento TST-99/)
+  })
+
+  test('denúncia: o histórico guarda só protocolo e status, nunca o conteúdo', async () => {
+    const { body: denuncias } = await comAdmin(request(app).get('/api/denuncias'))
+    const d = denuncias[0]
+    const novo = d.status === 'concluida' ? 'em_analise' : 'concluida'
+    await comAdmin(request(app).patch(`/api/denuncias/${d.id}`)).send({ status: novo, resposta: 'Resposta de teste' })
+
+    const [registro] = await historico('?modulo=denuncias')
+    assert.match(registro.descricao, new RegExp(d.protocolo))
+    assert.ok(!registro.descricao.includes(d.descricao.slice(0, 20)))
+    assert.ok(!registro.descricao.includes('Resposta de teste'))
+  })
+})

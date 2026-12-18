@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { PAPEIS } from '@serra-alta/shared'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { enviarEmail } from '../../utils/email.js'
 import { HttpError, notFoundError } from '../../utils/httpError.js'
 import { emailSchema, idParams } from '../../utils/schemas.js'
@@ -72,6 +73,10 @@ router.post('/', validate({ body: novoSchema }), async (req, res) => {
   )
   const usuario = await db.get(`${SELECT} WHERE id = ?`, id)
   await enviarConvite(usuario)
+  await registrarAtividade(req, {
+    modulo: 'usuarios', acao: 'criou', itemId: id,
+    descricao: `Criou o usuário ${nome} (${email}) com o perfil ${PAPEIS[papel]} e enviou o convite`,
+  })
   res.status(201).json(usuario)
 })
 
@@ -89,6 +94,18 @@ router.put('/:id', validate({ params: idParams, body: edicaoSchema }), async (re
   // Desativado: cancela qualquer link de senha que ainda estivesse valendo
   if (!ativo) await db.run(`DELETE FROM redefinicoes_senha WHERE tipo = 'usuario' AND dono_id = ?`, id)
 
+  // Histórico: perfil e ativação são as mudanças que mais importam numa auditoria
+  const partes = []
+  if (atual.nome !== nome) partes.push(`nome: ${atual.nome} → ${nome}`)
+  if (atual.papel !== papel) partes.push(`perfil: ${PAPEIS[atual.papel]} → ${PAPEIS[papel]}`)
+  if (Boolean(atual.ativo) !== ativo) partes.push(ativo ? 'reativado' : 'desativado')
+  if (partes.length) {
+    await registrarAtividade(req, {
+      modulo: 'usuarios', acao: 'editou', itemId: id,
+      descricao: `Alterou o usuário ${nome} (${partes.join('; ')})`,
+    })
+  }
+
   res.json(await db.get(`${SELECT} WHERE id = ?`, id))
 })
 
@@ -98,6 +115,10 @@ router.post('/:id/convite', validate({ params: idParams }), async (req, res) => 
   if (!usuario) throw notFoundError('Usuário')
   if (!usuario.ativo) throw new HttpError(400, 'Reative o usuário antes de reenviar o convite.')
   await enviarConvite(usuario)
+  await registrarAtividade(req, {
+    modulo: 'usuarios', acao: 'convite', itemId: usuario.id,
+    descricao: `Reenviou o convite para ${usuario.nome} (${usuario.email})`,
+  })
   res.json({ mensagem: `Convite reenviado para ${usuario.email}` })
 })
 

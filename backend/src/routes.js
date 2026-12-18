@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticate, authorize } from './middlewares/auth.js'
+import atividadesRoutes from './modules/atividades/atividades.routes.js'
 import authRoutes from './modules/auth/auth.routes.js'
 import candidaturasRoutes from './modules/candidaturas/candidaturas.routes.js'
 import contasRoutes from './modules/contas/contas.routes.js'
@@ -38,5 +39,6 @@ router.use('/contatos', authorize('contatos'), contatosRoutes)
 router.use('/denuncias', authorize('denuncias'), denunciasRoutes)
 router.use('/candidaturas', authorize('candidaturas'), candidaturasRoutes)
 router.use('/usuarios', authorize('usuarios'), usuariosRoutes)
+router.use('/atividades', authorize('atividades'), atividadesRoutes)
 
 export default router

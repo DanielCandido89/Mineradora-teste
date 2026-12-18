@@ -86,6 +86,9 @@ npm run trocar-senhas  # troca as senhas das contas de demonstração no banco d
 - As contas do site usam outra chave de token: um login do site não abre o painel, e vice-versa.
 - **Usuários do painel** (só o admin): cria o login com nome, e-mail e perfil, e a pessoa recebe um convite por e-mail
   para criar a própria senha. Quem sai é desativado (não apagado) e perde o acesso na hora, mesmo se estiver logado.
+- **Atividades** (só o admin): histórico de quem fez o quê no painel e quando (entradas, cadastros, edições,
+  exclusões, mudanças de status). Filtra por pessoa, módulo e período, e exporta em CSV. Das denúncias, guarda só o
+  protocolo e o status, nunca o conteúdo.
 - Cada perfil só recebe da API os dados que tem permissão para ver.
 
 ## Tecnologias

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { STATUS_EQUIPAMENTO, TIPOS_EQUIPAMENTO } from '@serra-alta/shared'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { dataBR, registrarAtividade } from '../../utils/atividades.js'
 import { hojeISO, somarDias } from '../../utils/dates.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { createRepository } from '../../utils/repository.js'
@@ -38,6 +39,11 @@ const SELECT = `SELECT e.*, u.nome AS unidade_nome,
     END AS situacao_manutencao
   FROM equipamentos e LEFT JOIN unidades u ON u.id = e.unidade_id`
 
+// Histórico de atividades: "ESC-01 (Escavadeira hidráulica)"
+const nomeDe = (e) => `${e.codigo} (${e.nome})`
+const registrar = (req, acao, e, descricao) =>
+  registrarAtividade(req, { modulo: 'equipamentos', acao, descricao, itemId: e.id })
+
 const buscar = async (id) => {
   const e = await db.get(`${SELECT} WHERE e.id = ?`, id)
   if (!e) throw notFoundError('Equipamento')
@@ -50,13 +56,17 @@ router.get('/', async (_req, res) => {
 
 router.post('/', validate({ body: equipamentoSchema }), async (req, res) => {
   const id = await repo.insert(req.valid.body)
-  res.status(201).json(await buscar(id))
+  const criado = await buscar(id)
+  await registrar(req, 'criou', criado, `Cadastrou o equipamento ${nomeDe(criado)}`)
+  res.status(201).json(criado)
 })
 
 router.put('/:id', validate({ params: idParams, body: equipamentoSchema }), async (req, res) => {
   await buscar(req.valid.params.id)
   await repo.update(req.valid.params.id, req.valid.body)
-  res.json(await buscar(req.valid.params.id))
+  const salvo = await buscar(req.valid.params.id)
+  await registrar(req, 'editou', salvo, `Editou o equipamento ${nomeDe(salvo)}`)
+  res.json(salvo)
 })
 
 // Registra uma manutenção concluída hoje e agenda a próxima
@@ -68,11 +78,16 @@ router.post('/:id/manutencao', validate({ params: idParams }), async (req, res) 
     `UPDATE equipamentos SET status = 'operando', ultima_manutencao = ?, proxima_manutencao = ? WHERE id = ?`,
     hoje, somarDias(hoje, INTERVALO_MANUTENCAO_DIAS), id,
   )
-  res.json(await buscar(id))
+  const salvo = await buscar(id)
+  await registrar(req, 'manutencao', salvo,
+    `Registrou manutenção do equipamento ${nomeDe(salvo)}; próxima em ${dataBR(salvo.proxima_manutencao)}`)
+  res.json(salvo)
 })
 
 router.delete('/:id', validate({ params: idParams }), async (req, res) => {
-  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Equipamento')
+  const atual = await buscar(req.valid.params.id) // guarda o nome antes de apagar, para o histórico
+  await repo.remove(atual.id)
+  await registrar(req, 'excluiu', atual, `Excluiu o equipamento ${nomeDe(atual)}`)
   res.status(204).end()
 })
 

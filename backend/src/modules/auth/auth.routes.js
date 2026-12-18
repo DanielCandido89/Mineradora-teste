@@ -7,6 +7,7 @@ import { env } from '../../config/env.js'
 import { db } from '../../database/connection.js'
 import { authenticate } from '../../middlewares/auth.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { HttpError } from '../../utils/httpError.js'
 import { rotasDeRedefinicao } from '../senha/redefinicao.routes.js'
 
@@ -41,6 +42,7 @@ router.post('/login', limitarLogin, validate({ body: loginSchema }), async (req,
   const token = jwt.sign({ sub: usuario.id, nome: usuario.nome, papel: usuario.papel }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
   })
+  await registrarAtividade(req, { modulo: 'acesso', acao: 'entrou', descricao: 'Entrou no painel', usuario })
   res.json({ token, usuario: publico(usuario) })
 })
 

@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import {
-  Briefcase, Cog, ExternalLink, FileUser, HardHat, LayoutDashboard, LogOut, Mail, Menu, Mountain, ShieldAlert, UserCog, Users, Wallet, X,
+  Briefcase, Cog, ExternalLink, FileUser, HardHat, History, LayoutDashboard, LogOut, Mail, Menu, Mountain, ShieldAlert, UserCog, Users, Wallet, X,
 } from 'lucide-react'
 import { PAPEIS } from '@serra-alta/shared'
 import { useAuth } from '../../context/AuthContext'
@@ -25,6 +25,7 @@ const MENU = [
   { para: '/mensagens', rotulo: 'Mensagens', icone: Mail, modulo: 'contatos' },
   { para: '/denuncias', rotulo: 'Denúncias', icone: ShieldAlert, modulo: 'denuncias' },
   { para: '/usuarios', rotulo: 'Usuários', icone: UserCog, modulo: 'usuarios' },
+  { para: '/atividades', rotulo: 'Atividades', icone: History, modulo: 'atividades' },
 ]
 
 export function AppLayout() {

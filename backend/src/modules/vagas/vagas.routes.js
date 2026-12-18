@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ESCOLARIDADES, SETORES, TIPOS_CONTRATO } from '@serra-alta/shared'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { createRepository } from '../../utils/repository.js'
 import { idParams, unidadeOpcional } from '../../utils/schemas.js'
@@ -31,6 +32,10 @@ const SELECT = `SELECT v.*, u.nome AS unidade_nome, u.cidade, u.uf,
     (SELECT COUNT(*) FROM contatos c WHERE c.vaga_id = v.id) AS interessados
   FROM vagas v LEFT JOIN unidades u ON u.id = v.unidade_id`
 
+// Histórico de atividades
+const registrar = (req, acao, v, descricao) =>
+  registrarAtividade(req, { modulo: 'vagas', acao, descricao, itemId: v.id })
+
 const buscar = async (id) => {
   const v = await db.get(`${SELECT} WHERE v.id = ?`, id)
   if (!v) throw notFoundError('Vaga')
@@ -43,24 +48,34 @@ router.get('/', async (_req, res) => {
 
 router.post('/', validate({ body: vagaSchema }), async (req, res) => {
   const id = await repo.insert(req.valid.body)
-  res.status(201).json(await buscar(id))
+  const criada = await buscar(id)
+  await registrar(req, 'criou', criada, `Criou a vaga "${criada.titulo}"${criada.ativa ? '' : ' (fechada)'}`)
+  res.status(201).json(criada)
 })
 
 router.put('/:id', validate({ params: idParams, body: vagaSchema }), async (req, res) => {
-  await buscar(req.valid.params.id)
+  const atual = await buscar(req.valid.params.id)
   await repo.update(req.valid.params.id, req.valid.body)
-  res.json(await buscar(req.valid.params.id))
+  const salva = await buscar(req.valid.params.id)
+  const situacao = atual.ativa !== salva.ativa ? (salva.ativa ? ' e abriu no site' : ' e fechou') : ''
+  await registrar(req, 'editou', salva, `Editou a vaga "${salva.titulo}"${situacao}`)
+  res.json(salva)
 })
 
 // Abre/fecha a vaga no site sem precisar editar o resto
 router.patch('/:id/ativa', validate({ params: idParams, body: z.object({ ativa: z.boolean() }) }), async (req, res) => {
   await buscar(req.valid.params.id)
   await db.run('UPDATE vagas SET ativa = ? WHERE id = ?', paraInteiro(req.valid.body.ativa), req.valid.params.id)
-  res.json(await buscar(req.valid.params.id))
+  const salva = await buscar(req.valid.params.id)
+  await registrar(req, salva.ativa ? 'abriu' : 'fechou', salva,
+    salva.ativa ? `Abriu a vaga "${salva.titulo}" no site` : `Fechou a vaga "${salva.titulo}"`)
+  res.json(salva)
 })
 
 router.delete('/:id', validate({ params: idParams }), async (req, res) => {
-  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Vaga')
+  const atual = await buscar(req.valid.params.id) // guarda o título antes de apagar, para o histórico
+  await repo.remove(atual.id)
+  await registrar(req, 'excluiu', atual, `Excluiu a vaga "${atual.titulo}"`)
   res.status(204).end()
 })
 

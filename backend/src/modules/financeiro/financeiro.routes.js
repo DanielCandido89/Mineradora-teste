@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { brl, dataBR, registrarAtividade } from '../../utils/atividades.js'
 import { enviarCsv, toCsv } from '../../utils/csv.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { createRepository } from '../../utils/repository.js'
@@ -28,6 +29,11 @@ function montarFiltro(f) {
   if (f.busca) { condicoes.push('l.descricao ILIKE :busca'); params.busca = `%${f.busca}%` }
   return { where: condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '', params }
 }
+
+// Histórico de atividades: 'despesa "Diesel" de R$ 1.200,00 (04/12/2026)'
+const nomeDe = (l) => `${l.tipo} "${l.descricao}" de ${brl(l.valor)} (${dataBR(l.data)})`
+const registrar = (req, acao, l, descricao) =>
+  registrarAtividade(req, { modulo: 'financeiro', acao, descricao, itemId: l.id })
 
 const buscar = async (id) => {
   const l = await db.get(`${SELECT} WHERE l.id = ?`, id)
@@ -68,17 +74,25 @@ router.get('/:id', validate({ params: idParams }), async (req, res) => {
 
 router.post('/', validate({ body: lancamentoSchema }), async (req, res) => {
   const id = await repo.insert({ ...req.valid.body, criado_por: req.user.sub })
-  res.status(201).json(await buscar(id))
+  const criado = await buscar(id)
+  await registrar(req, 'criou', criado, `Lançou ${nomeDe(criado)}`)
+  res.status(201).json(criado)
 })
 
 router.put('/:id', validate({ params: idParams, body: lancamentoSchema }), async (req, res) => {
   const atual = await buscar(req.valid.params.id)
   await repo.update(atual.id, { ...req.valid.body, criado_por: atual.criado_por })
-  res.json(await buscar(atual.id))
+  const salvo = await buscar(atual.id)
+  // Valor é o que mais importa conferir numa auditoria: mostra o antes quando ele muda
+  const mudouValor = atual.valor !== salvo.valor ? `; antes era ${brl(atual.valor)}` : ''
+  await registrar(req, 'editou', salvo, `Editou o lançamento ${nomeDe(salvo)}${mudouValor}`)
+  res.json(salvo)
 })
 
 router.delete('/:id', validate({ params: idParams }), async (req, res) => {
-  if (!(await repo.remove(req.valid.params.id))) throw notFoundError('Lançamento')
+  const atual = await buscar(req.valid.params.id) // guarda os dados antes de apagar, para o histórico
+  await repo.remove(atual.id)
+  await registrar(req, 'excluiu', atual, `Excluiu o lançamento ${nomeDe(atual)}`)
   res.status(204).end()
 })
 

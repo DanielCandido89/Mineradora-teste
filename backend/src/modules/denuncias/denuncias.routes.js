@@ -1,6 +1,8 @@
 import { Router } from 'express'
+import { STATUS_DENUNCIA } from '@serra-alta/shared'
 import { db } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { notFoundError } from '../../utils/httpError.js'
 import { idParams } from '../../utils/schemas.js'
 import { atualizarDenunciaSchema } from './denuncias.schemas.js'
@@ -28,12 +30,23 @@ router.get('/', async (_req, res) => {
 
 router.patch('/:id', validate({ params: idParams, body: atualizarDenunciaSchema }), async (req, res) => {
   const { id } = req.valid.params
-  await buscar(id)
+  const atual = await buscar(id)
   const { status, resposta = null } = req.valid.body
   await db.run(
     'UPDATE denuncias SET status = ?, resposta = ?, atualizado_em = agora_local() WHERE id = ?',
     status, resposta || null, id,
   )
+
+  // No histórico vai só o protocolo e o status: o conteúdo da denúncia é sigiloso
+  const partes = []
+  if (atual.status !== status) partes.push(`status: ${STATUS_DENUNCIA[atual.status]} → ${STATUS_DENUNCIA[status]}`)
+  if ((atual.resposta ?? '') !== (resposta || '')) partes.push('resposta atualizada')
+  if (partes.length) {
+    await registrarAtividade(req, {
+      modulo: 'denuncias', acao: 'editou', itemId: id,
+      descricao: `Atualizou a denúncia ${atual.protocolo} (${partes.join('; ')})`,
+    })
+  }
   res.json(await buscar(id))
 })
 

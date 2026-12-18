@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { env } from '../../config/env.js'
 import { db, transaction } from '../../database/connection.js'
 import { validate } from '../../middlewares/validate.js'
+import { registrarAtividade } from '../../utils/atividades.js'
 import { enviarEmail } from '../../utils/email.js'
 import { HttpError } from '../../utils/httpError.js'
 import { emailSchema, senhaNova } from '../../utils/schemas.js'
@@ -108,7 +109,7 @@ export function rotasDeRedefinicao(tipo) {
       const { token, senha } = req.valid.body
       const novoHash = bcrypt.hashSync(senha, 10)
 
-      await transaction(async () => {
+      const donoId = await transaction(async () => {
         // FOR UPDATE: trava o pedido até o fim da transação. Se o mesmo link for usado duas vezes
         // ao mesmo tempo, a segunda espera a primeira terminar e aí já encontra "usado_em" preenchido.
         const pedido = await db.get(
@@ -120,7 +121,14 @@ export function rotasDeRedefinicao(tipo) {
         if (!changes) throw new HttpError(400, LINK_INVALIDO) // a conta foi apagada (ou desativada) depois do pedido
 
         await db.run('UPDATE redefinicoes_senha SET usado_em = ? WHERE id = ?', agora(), pedido.id)
+        return pedido.dono_id
       })
+
+      // Histórico de atividades: só existe para o painel (contas do site não entram)
+      if (tipo === 'usuario') {
+        const usuario = await db.get('SELECT id, nome FROM usuarios WHERE id = ?', donoId)
+        await registrarAtividade(req, { modulo: 'acesso', acao: 'trocou_senha', descricao: 'Criou uma senha nova pelo link do e-mail', usuario })
+      }
 
       res.json({ mensagem: 'Senha alterada. Você já pode entrar com a senha nova.' })
     },

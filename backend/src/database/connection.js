@@ -155,7 +155,7 @@ export async function migrate() {
 
 /** Apaga todas as tabelas (usado pelo script de reset). */
 export async function dropAll() {
-  const tabelas = ['redefinicoes_senha', 'candidaturas', 'curriculos', 'denuncias', 'contas', 'contatos', 'vagas', 'equipamentos', 'producao', 'lancamentos', 'funcionarios', 'unidades', 'usuarios']
+  const tabelas = ['atividades', 'redefinicoes_senha', 'candidaturas', 'curriculos', 'denuncias', 'contas', 'contatos', 'vagas', 'equipamentos', 'producao', 'lancamentos', 'funcionarios', 'unidades', 'usuarios']
   await db.exec(`DROP TABLE IF EXISTS ${tabelas.join(', ')} CASCADE;`)
 }
 
