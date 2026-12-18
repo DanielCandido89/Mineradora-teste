@@ -1,0 +1,31 @@
+# Roda os testes da API e o build do painel e do site a cada push e pull request.
+# Se algo quebrar, aparece um X vermelho no commit lá no GitHub.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Instalar o Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar as dependências
+        run: npm ci
+
+      # Os testes usam um banco na memória (PGlite): nunca tocam no Railway.
+      - name: Testes da API
+        run: npm test
+
+      - name: Build do painel e do site
+        run: npm run build
