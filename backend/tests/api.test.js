@@ -535,3 +535,41 @@ describe('histórico de atividades', () => {
     assert.ok(!registro.descricao.includes('Resposta de teste'))
   })
 })
+
+const { dadosDoRelatorio, somarMeses, mesAtual } = await import('../src/modules/relatorios/relatorios.dados.js')
+
+describe('relatório mensal em PDF', () => {
+  const mesPassado = somarMeses(mesAtual(), -1)
+
+  test('admin baixa o PDF do último mês fechado', async () => {
+    const res = await request(app).get('/api/relatorios/mensal.pdf').set('Authorization', `Bearer ${tokenAdmin}`)
+      .buffer(true).parse((r, cb) => { const p = []; r.on('data', (c) => p.push(c)); r.on('end', () => cb(null, Buffer.concat(p))) })
+    assert.equal(res.status, 200)
+    assert.equal(res.headers['content-type'], 'application/pdf')
+    assert.match(res.headers['content-disposition'], new RegExp(`relatorio-${mesPassado}\\.pdf`))
+    assert.equal(res.body.subarray(0, 5).toString(), '%PDF-')
+  })
+
+  test('RH não tem relatório; mês inválido ou futuro é recusado', async () => {
+    assert.equal((await request(app).get('/api/relatorios/mensal.pdf').set('Authorization', `Bearer ${tokenRh}`)).status, 403)
+    const comAdmin = (q) => request(app).get(`/api/relatorios/mensal.pdf${q}`).set('Authorization', `Bearer ${tokenAdmin}`)
+    assert.equal((await comAdmin('?mes=2026-13')).status, 400)
+    assert.equal((await comAdmin(`?mes=${somarMeses(mesAtual(), 1)}`)).status, 400)
+  })
+
+  test('cada perfil recebe só as seções que pode ver', async () => {
+    const financeiro = await dadosDoRelatorio(mesPassado, 'financeiro')
+    assert.ok(financeiro.financeiro)
+    assert.equal(financeiro.producao, null)
+
+    const operacoes = await dadosDoRelatorio(mesPassado, 'operacoes')
+    assert.equal(operacoes.financeiro, null)
+    assert.ok(operacoes.producao)
+
+    // Os números batem: resultado = receitas - despesas, e o total da produção é a soma das unidades
+    const { financeiro: f, producao: p } = await dadosDoRelatorio(mesPassado, 'admin')
+    assert.equal(f.atual.resultado, f.atual.receitas - f.atual.despesas)
+    assert.equal(f.serie.length, 6)
+    assert.equal(p.atual.toneladas, p.porUnidade.reduce((s, u) => s + u.toneladas, 0))
+  })
+})

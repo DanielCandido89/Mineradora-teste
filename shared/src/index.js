@@ -45,6 +45,8 @@ export const PERMISSOES = {
   usuarios: ['admin'],
   // Histórico de quem fez o quê: só o admin (mostra ações de todos os perfis, inclusive em denúncias)
   atividades: ['admin'],
+  // Relatório mensal em PDF: cada perfil recebe só as seções que pode ver (financeiro e/ou produção)
+  relatorios: ['admin', 'gerente', 'financeiro', 'operacoes'],
 }
 
 // Nomes dos módulos no histórico de atividades (filtro e etiqueta na tela)

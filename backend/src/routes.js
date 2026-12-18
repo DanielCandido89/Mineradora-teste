@@ -12,6 +12,7 @@ import equipamentosRoutes from './modules/equipamentos/equipamentos.routes.js'
 import financeiroRoutes from './modules/financeiro/financeiro.routes.js'
 import funcionariosRoutes from './modules/funcionarios/funcionarios.routes.js'
 import producaoRoutes from './modules/producao/producao.routes.js'
+import relatoriosRoutes from './modules/relatorios/relatorios.routes.js'
 import publicoRoutes from './modules/publico/publico.routes.js'
 import unidadesRoutes from './modules/unidades/unidades.routes.js'
 import usuariosRoutes from './modules/usuarios/usuarios.routes.js'
@@ -40,5 +41,6 @@ router.use('/denuncias', authorize('denuncias'), denunciasRoutes)
 router.use('/candidaturas', authorize('candidaturas'), candidaturasRoutes)
 router.use('/usuarios', authorize('usuarios'), usuariosRoutes)
 router.use('/atividades', authorize('atividades'), atividadesRoutes)
+router.use('/relatorios', authorize('relatorios'), relatoriosRoutes)
 
 export default router

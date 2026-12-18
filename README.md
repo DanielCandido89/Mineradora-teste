@@ -89,6 +89,9 @@ npm run trocar-senhas  # troca as senhas das contas de demonstração no banco d
 - **Atividades** (só o admin): histórico de quem fez o quê no painel e quando (entradas, cadastros, edições,
   exclusões, mudanças de status). Filtra por pessoa, módulo e período, e exporta em CSV. Das denúncias, guarda só o
   protocolo e o status, nunca o conteúdo.
+- **Relatórios**: relatório mensal em PDF (gerado na API com o pdfkit), com Financeiro e Produção: números do mês,
+  comparação com o mês anterior, gráficos dos últimos 6 meses e tabelas por unidade e categoria. Cada perfil recebe só
+  as seções que pode ver (o Financeiro não vê produção, Operações não vê dinheiro, o RH não tem relatório).
 - Cada perfil só recebe da API os dados que tem permissão para ver.
 
 ## Tecnologias
